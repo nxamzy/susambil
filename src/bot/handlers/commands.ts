@@ -25,11 +25,12 @@ import {
   panelgaKeyboard,
   qollanmaKeyboard,
   tolovKeyboard,
+  uydoshKeyboard,
   xonaTanlashKeyboard,
 } from "../keyboards.js";
 import {
   AJRATGICH, chekla, esc, faollikMatni, ismlar, muddatHolati, navbatXabari, qisqaSana,
-  qollanmaIzohi, sana, tanishtirish, tolovKorinishi,
+  qollanmaIzohi, sana, tanishtirish, tolovKorinishi, uydoshlarMatni,
 } from "../text.js";
 import { holatOl, holatOrnat, holatTozala, sorovniEslat } from "../state.js";
 import { yigimKorinishMatni } from "./yigim.js";
@@ -184,7 +185,8 @@ export type Korinish =
   | "azolar"
   | "tanishtirish"
   | "tanishtirish_matn"
-  | "panel";
+  | "panel"
+  | "uydoshlar";
 
 /**
  * Bir xil ko'rinishlar ikki joydan chaqiriladi: guruhdagi inline paneldan va
@@ -231,6 +233,12 @@ export async function korinish(ctx: Context, nom: Korinish): Promise<void> {
       return javob(ctx, await tanishtirishMatni(), { reply_markup: panelgaKeyboard() });
     case "panel":
       return javob(ctx, await panelMatni(), { reply_markup: panelKeyboard() });
+    case "uydoshlar":
+      // Mini App faqat shaxsiy chatda ochiladi (`uydoshKeyboard` izohi).
+      if (ctx.chat?.type !== "private") {
+        return javob(ctx, "🧍 Uydoshlar botning shaxsiy chatida ochiladi — menga yozing.");
+      }
+      return javob(ctx, uydoshlarMatni(), { reply_markup: uydoshKeyboard(config.uydoshUrl) });
   }
 }
 
@@ -560,6 +568,7 @@ export function register(bot: Bot) {
     if (ctx.chat.type === "private") return vazifaPaneliniKorsat(ctx);
     return ctx.reply(await navbatMatni(), { parse_mode: "HTML" });
   });
+  bot.command("uydoshlar", async (ctx) => korinish(ctx, "uydoshlar"));
   bot.command("tarix", async (ctx) => ctx.reply(await tarixMatni(), { parse_mode: "HTML" }));
   bot.command("faollik", async (ctx) =>
     ctx.reply(await faollikMatni_(ctx.from?.id), { parse_mode: "HTML" }),

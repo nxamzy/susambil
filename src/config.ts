@@ -100,6 +100,13 @@ export const config = {
    * Rasm o'zgarsa `?v=` ni oshiring: Telegram bir URL'ni keshlab qoladi.
    */
   qollanmaRasm: process.env.QOLLANMA_URL ?? "https://uy-navbat-bot.vercel.app/qollanma.png?v=1",
+
+  /**
+   * "🧍 Uydoshlar" Mini App manzili — `public/uydosh/`, Vercel statik beradi.
+   * Profilga to'g'ridan-to'g'ri olib borish uchun oxiriga `#/profil/<id>`
+   * qo'shiladi (`keyboards.ts` `uydoshKeyboard`).
+   */
+  uydoshUrl: process.env.UYDOSH_URL ?? "https://uy-navbat-bot.vercel.app/uydosh/",
 } as const;
 
 /**

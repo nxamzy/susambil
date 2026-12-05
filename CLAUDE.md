@@ -624,6 +624,36 @@ xil bo'lishi shart. O'zgartirgach PNG qayta chiqariladi (README) va URL'dagi
 tartibi qatori ham endi bazadan (`navbatTartibi`), qattiq yozilgan
 "1 → 2 → 3 → 4" emas.
 
+## 🧍 Uydoshlar — Mini App o'yini, REYTING EMAS
+
+"Kim kimni qanchalik biladi" (archa botlaridagi kabi mexanika, o'z dizayni
+bilan). Har kim personajini bezaydi va o'zi haqidagi 10 savolga javob
+beradi; uydoshlar shu savollarga javob berib "7/10" oladi va egasining
+tablosiga osiladi. Navbat/to'lov/`faollik`ka HECH QANDAY ta'siri yo'q.
+
+- Qismlar: `core/uydosh.ts` (sof: savollar, hazil, katalog, daraja —
+  `uydosh.test.ts`), `core/uydoshBaza.ts` (SQL), `api/uydosh.ts` (yagona
+  endpoint, `amal` bo'yicha), `public/uydosh/` (Mini App: `personaj.js` —
+  SVG chizuvchi, `ilova.js`, `uydosh.css`).
+- **Kim so'rayapti — faqat `initData` imzosidan** (`core/initData.ts`).
+  Natijani server hisoblaydi, mijoz faqat variant raqamini yuboradi.
+- **Menyu tugmasi matn, Mini App inline tugmadan ochiladi**
+  (`uydoshKeyboard`): pastki klaviaturadan ochilgan Mini App `initData`
+  olmaydi.
+- **Bir odam bir egasi haqida bir marta** (UNIQUE). `kalit` — egasining
+  javoblari test boshlanganda NUSXALANADI; keyin o'zgartirsa eski natija
+  qolaveradi. Har javob `FOR UPDATE` ichida — ikki marta bosish birinchi
+  tanlovni qaytaradi.
+- Savol `kod`i va katalog `id`lari O'ZGARMAYDI (JSONB kalitlari),
+  variantlar TARTIBI ham (javob indeks bilan saqlanadi).
+  `personaj.js` dagi id'lar `KATALOG` bilan aynan bir xil bo'lishi shart.
+- Yopiq kiyimlar `qulf` = boshqalar haqida TUGATILGAN testlar soni bilan
+  ochiladi (pul emas). Saqlashda server tekshiradi.
+- Test tugaganda egasiga DM (`uydoshTopshirdiMatni`); javobsiz egasiga
+  "👉 Unga eslat" — `turtkiniEgalla`, 12 soatda bir marta.
+- 2-bosqich (hali yo'q): Yangi yil qutisi, story, guruh o'yini, xonalar
+  musobaqasi, ChatGPT'da chizilgan stikerlar (`ilova.js` `STIKERLAR`).
+
 ## Vercel: never `sql.end()` inside a request handler
 
 `db/index.ts`'s `sql` is one connection pool at module scope, shared by *every* invocation on a

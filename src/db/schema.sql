@@ -1249,3 +1249,43 @@ ALTER TABLE musor_kunlari ALTER COLUMN tugash DROP NOT NULL;
 
 CREATE UNIQUE INDEX IF NOT EXISTS musor_kunlari_bitta_ochiq
   ON musor_kunlari ((TRUE)) WHERE holat = 'kutilmoqda';
+
+-- ---------------------------------------------------------------------------
+-- 🧍 UYDOSHLAR — kim kimni qanchalik biladi (core/uydosh.ts, core/uydoshBaza.ts)
+-- ---------------------------------------------------------------------------
+--
+-- O'yin, navbat hisobi EMAS: `faollik`ka, navbatga, to'lovga aralashmaydi.
+--
+-- `uydosh_profil` — har odamning personaji (`korinish`, katalog id'lari) va
+-- O'ZI HAQIDAGI 10 savolga o'z javoblari (`javoblar`, savol kodi → variant
+-- indeksi). Javoblari to'liq bo'lmaguncha uning haqidagi test yopiq.
+-- `eslatildi` — "savollaringga javob ber" turtkisi oxirgi marta qachon
+-- ketgani: bir necha kishi ketma-ket bossa ham DM bilan bosib ketilmasin.
+CREATE TABLE IF NOT EXISTS uydosh_profil (
+  user_id    INT PRIMARY KEY REFERENCES users(id),
+  korinish   JSONB NOT NULL DEFAULT '{}',
+  javoblar   JSONB,
+  eslatildi  TIMESTAMPTZ,
+  yangilandi TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Bitta odam (`oynovchi_id`) bitta egasi haqida BIR MARTA o'ynaydi (UNIQUE).
+-- `kalit` — test boshlangan paytdagi egasining javoblari NUSXASI: egasi keyin
+-- javobini o'zgartirsa ham allaqachon o'ynalgan natija qayta yozilmaydi
+-- (`tolov_sikllari.talab` muzlatilgani bilan bir xil qoida). `javoblar` —
+-- o'ynovchining tanlovlari, savolma-savol yoziladi (darhol javob ko'rsatish
+-- uchun); `togri`/`tugadi` faqat oxirgi savolda bir marta to'ladi.
+CREATE TABLE IF NOT EXISTS uydosh_urinishlar (
+  id          SERIAL PRIMARY KEY,
+  egasi_id    INT NOT NULL REFERENCES users(id),
+  oynovchi_id INT NOT NULL REFERENCES users(id),
+  kalit       JSONB NOT NULL,
+  javoblar    JSONB NOT NULL DEFAULT '{}',
+  togri       INT,
+  tugadi      TIMESTAMPTZ,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (egasi_id, oynovchi_id),
+  CHECK (egasi_id <> oynovchi_id)
+);
+
+CREATE INDEX IF NOT EXISTS uydosh_urinishlar_oynovchi_idx ON uydosh_urinishlar (oynovchi_id);

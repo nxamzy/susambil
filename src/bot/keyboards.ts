@@ -27,6 +27,7 @@ export const MENYU = {
   azolar: "👥 A'zolar",
   tarix: "🕘 Tarix",
   tanishtirish: "ℹ️ Qanday ishlaydi?",
+  uydoshlar: "🧍 Uydoshlar",
 } as const;
 
 /** Menyudagi tugmasi yo'q ish turlarini ochadigan tugma. */
@@ -109,7 +110,7 @@ export function menyuKeyboard(isAdmin = false, isDutyUser = false): Keyboard {
   kb.text(MENYU.tolov).text(MUSOR_TUGMA).row();
   kb.text(MENYU.faollik).text(MENYU.profil).row();
   kb.text(MENYU.azolar).text(MENYU.tarix).row();
-  kb.text(MENYU.tanishtirish).row();
+  kb.text(MENYU.uydoshlar).text(MENYU.tanishtirish).row();
   kb.text(SHIKOYAT_TUGMA);
   if (isAdmin) kb.row().text(ADMIN_PANEL_TUGMA);
   return kb.resized();
@@ -931,4 +932,16 @@ export function narsaDetalKeyboard(n: NarsaToliq): InlineKeyboard {
 /** Yig'im ekranidan ro'yxatga o'tish — eng ko'p kerak bo'ladigan yo'l. */
 export function narsalarTugmasi(): InlineKeyboard {
   return new InlineKeyboard().text("🛒 Uyga nima kerak", "narsalar");
+}
+
+/**
+ * "🧍 Uydoshlar" Mini App'ini ochadigan INLINE tugma. Pastki menyuning o'zida
+ * `web_app` tugma ATAYLAB yo'q: Telegram pastki (reply) klaviaturadan ochilgan
+ * Mini App'ga `initData` bermaydi — server esa odamni faqat shu imzo orqali
+ * taniydi (`core/initData.ts`). Shuning uchun menyu tugmasi matn yuboradi, bot
+ * esa shu inline tugma bilan javob beradi. Faqat shaxsiy chatda: guruhda
+ * `web_app` tugma umuman ishlamaydi.
+ */
+export function uydoshKeyboard(url: string, matn = "🧍 Uydoshlarni ochish", profilId?: number): InlineKeyboard {
+  return new InlineKeyboard().webApp(matn, profilId ? `${url}#/profil/${profilId}` : url);
 }

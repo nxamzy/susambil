@@ -3167,3 +3167,42 @@ export function musorHisobiMatni(
   );
   return s.join("\n");
 }
+
+/* ------------------------------------------------------------------------ */
+/* 🧍 Uydoshlar                                                             */
+/* ------------------------------------------------------------------------ */
+
+/** Menyudagi "🧍 Uydoshlar" — Mini App ochilishidan oldingi qisqa izoh. */
+export function uydoshlarMatni(): string {
+  return [
+    `🧍 <b>Uydoshlar</b>`,
+    AJRATGICH,
+    ``,
+    `Personajingni bezat, o'zing haqingda 10 ta savolga javob ber —`,
+    `keyin uydoshlaring seni qanchalik bilishini tekshiradi.`,
+    `Kim ko'p topsa, sening tablongda shuncha tepada turadi 👑`,
+    ``,
+    `Boshqalar haqida test topshirsang — yangi kiyim va narsalar ochiladi.`,
+  ].join("\n");
+}
+
+/** Egasiga: kimdir uning haqida testni tugatdi. */
+export function uydoshTopshirdiMatni(oynovchi: string, togri: number, jami: number, orin: number): string {
+  const yuz = togri === jami ? " 👑" : togri <= jami * 0.3 ? " 😂" : "";
+  return [
+    `🧍 <b>${esc(oynovchi)}</b> sen haqingda test topshirdi:`,
+    `<b>${togri}/${jami}</b>${yuz}`,
+    ``,
+    `Sening tablongda hozir <b>${orin}-o'rinda</b>.`,
+  ].join("\n");
+}
+
+/** Egasiga: kimdir uning haqida o'ynamoqchi, lekin savollari hali javobsiz. */
+export function uydoshTurtkiMatni(kim: string): string {
+  return [
+    `👀 <b>${esc(kim)}</b> sen haqingda test topshirmoqchi edi,`,
+    `lekin sen hali o'zing haqingdagi 10 ta savolga javob bermagansan.`,
+    ``,
+    `2 daqiqa — va hamma seni qanchalik bilishini ko'rasan.`,
+  ].join("\n");
+}

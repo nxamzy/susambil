@@ -101,6 +101,7 @@ export async function buyruqlarniOrnat(bot: Bot): Promise<void> {
     { command: "yigim", description: "Pul yig'imi — holati va to'lash" },
     { command: "kerak", description: "Uyga nima kerak — tugaganini belgilash" },
     { command: "shikoyat", description: "Anonim shikoyat — ismingiz ko'rinmaydi" },
+    { command: "uydoshlar", description: "Kim seni qanchalik biladi — o'yin" },
     { command: "qollanma", description: "Botda nima bor — bitta rasmda" },
     { command: "yordam", description: "Buyruqlar ro'yxati" },
   ]);
