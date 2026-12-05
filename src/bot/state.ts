@@ -144,6 +144,11 @@ export type Flow = (
   | { tur: "narsa_yangi" }
   /** Admin ro'yxatdagi narsaning nomini tuzatyapti. */
   | { tur: "narsa_nom"; narsaId: number }
+  /**
+   * 🧍 Uydoshlar: tablo egasi tilakka javob yozyapti (`tilak_javob:<id>`).
+   * Matn kelgach tilak egasiga DM ketadi.
+   */
+  | { tur: "tilak_javob"; tilakId: number }
 ) &
   Sorov;
 

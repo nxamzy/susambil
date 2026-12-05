@@ -225,124 +225,276 @@ export function tabloTartibi<T extends { togri: number; tugadi: string }>(qatorl
 /* ------------------------------------------------------------------------ */
 
 /**
- * `qulf` — shu variantni ochish uchun BOSHQALAR haqida nechta testni
- * oxirigacha topshirish kerak. Pul bilan ochilmaydi: maqsad hamma bir-birini
- * o'ynashi. Rasm chizish (SVG) Mini App'da (`public/uydosh/personaj.js`),
- * bu yerda faqat qaysi id'lar MAVJUD va qaysilari yopiq — server mijozga
- * ishonmaydi, saqlashda shu katalog bo'yicha tekshiradi.
+ * Variantni ochishning IKKI yo'li (qaysi biri bajarilsa ochiladi):
+ *  - `qulf` — BOSHQALAR haqida nechta testni oxirigacha topshirgan (o'zi o'ynab ochadi);
+ *  - `yokiDost` — O'ZI haqidagi testni nechta uydosh tugatgan ("do'stlarni chaqir"
+ *    mexanikasi: odam o'ynamasa ham, uydoshlari uni o'ynasa narsa ochiladi).
+ * Pul bilan ochilmaydi: maqsad hamma bir-birini o'ynashi. Rasm chizish (SVG)
+ * Mini App'da (`public/uydosh/personaj.js`), bu yerda faqat qaysi id'lar MAVJUD
+ * va qaysilari yopiq — server mijozga ishonmaydi, saqlashda shu katalog
+ * bo'yicha tekshiradi.
  *
  * `id`lar ham `kod` kabi o'zgarmaydi — ular `uydosh_profil.korinish`da turadi.
+ * Mavjud variantni qayta nomlamang va olib tashlamang; faqat qo'shing.
  */
-export type Variant = { id: string; nom: string; qulf?: number; rang?: string };
-export type Kategoriya = { kod: string; nom: string; variantlar: Variant[] };
+export type Variant = { id: string; nom: string; qulf?: number; yokiDost?: number; rang?: string };
+
+/** UI'dagi katta bo'lim: oddiy ekranda 4 ta tab, ichida kategoriyalar. */
+export type Guruh = "yuz" | "soch" | "kiyim" | "narsa";
+
+/**
+ * Plitka qanday ko'rsatiladi: `rang` — rang kvadrati, `bosh` — faqat bosh,
+ * `tana` — butun personaj, `xona` — xona mavzusi ko'rinishi.
+ */
+export type Oldindan = "rang" | "bosh" | "tana" | "xona";
+
+export type Kategoriya = {
+  kod: string;
+  nom: string;
+  /** Tab ustidagi emoji */
+  belgi: string;
+  guruh: Guruh;
+  oldindan: Oldindan;
+  variantlar: Variant[];
+};
 
 export const KATALOG: Kategoriya[] = [
+  /* ---------------- yuz ---------------- */
   {
-    kod: "teri", nom: "Teri", variantlar: [
+    kod: "teri", nom: "Teri", belgi: "🧑", guruh: "yuz", oldindan: "rang", variantlar: [
       { id: "och", nom: "Och", rang: "#f8d9c0" },
+      { id: "sutdek", nom: "Sutdek", rang: "#fdebdd" },
       { id: "bugdoy", nom: "Bug'doyrang", rang: "#e8b48f" },
       { id: "qora_mag", nom: "Qoramag'iz", rang: "#c98d64" },
       { id: "toq", nom: "To'q", rang: "#8d5a3b" },
+      { id: "shokolad", nom: "Shokolad", rang: "#6b4029" },
     ],
   },
   {
-    kod: "soch", nom: "Soch", variantlar: [
+    kod: "koz", nom: "Ko'z", belgi: "👀", guruh: "yuz", oldindan: "bosh", variantlar: [
+      { id: "oddiy", nom: "Oddiy" },
+      { id: "kulgan", nom: "Kulgan" },
+      { id: "uyquchi", nom: "Uyqusiragan" },
+      { id: "jiddiy", nom: "Jiddiy" },
+      { id: "kozmunchoq", nom: "Ko'z qisgan", qulf: 1, yokiDost: 2 },
+      { id: "katta", nom: "Katta, yaltiroq" },
+      { id: "yarim", nom: "Yarim yumuq" },
+      { id: "yulduz", nom: "Yulduzli", qulf: 3, yokiDost: 4 },
+      { id: "yurak", nom: "Yurakli", qulf: 4, yokiDost: 5 },
+    ],
+  },
+  {
+    kod: "ogiz", nom: "Og'iz", belgi: "👄", guruh: "yuz", oldindan: "bosh", variantlar: [
+      { id: "tabassum", nom: "Tabassum" },
+      { id: "kulgi", nom: "Kulgi" },
+      { id: "jiddiy", nom: "Jiddiy" },
+      { id: "til", nom: "Til chiqargan" },
+      { id: "hayron", nom: "Hayron" },
+      { id: "qiyshiq", nom: "Qiyshiq tabassum" },
+      { id: "tishli", nom: "Tishli kulgi", qulf: 1, yokiDost: 2 },
+      { id: "mushuk", nom: "Mushukcha", qulf: 2, yokiDost: 3 },
+    ],
+  },
+  {
+    kod: "qosh", nom: "Qosh", belgi: "🤨", guruh: "yuz", oldindan: "bosh", variantlar: [
+      { id: "oddiy", nom: "Oddiy" },
+      { id: "qalin", nom: "Qalin" },
+      { id: "ingichka", nom: "Ingichka" },
+      { id: "birlashgan", nom: "Birlashgan" },
+      { id: "jahldor", nom: "Jahldor" },
+      { id: "baland", nom: "Bir qoshi baland", qulf: 1, yokiDost: 2 },
+      { id: "chandiqli", nom: "Chandiqli", qulf: 2, yokiDost: 3 },
+    ],
+  },
+  {
+    kod: "yuz_belgi", nom: "Yuz belgisi", belgi: "✨", guruh: "yuz", oldindan: "bosh", variantlar: [
+      { id: "yoq", nom: "Yo'q" },
+      { id: "sepkil", nom: "Sepkil" },
+      { id: "qizargan", nom: "Qizargan yuz" },
+      { id: "kulgich", nom: "Kulgich" },
+      { id: "xol", nom: "Xol" },
+      { id: "plaster", nom: "Plaster", qulf: 1, yokiDost: 2 },
+      { id: "chandiq", nom: "Chandiq", qulf: 2, yokiDost: 3 },
+      { id: "yulduzcha", nom: "Yulduzcha", qulf: 3, yokiDost: 4 },
+      { id: "yangi_yil", nom: "Yangi yil qor parchasi", qulf: 4, yokiDost: 5 },
+    ],
+  },
+
+  /* ---------------- soch ---------------- */
+  {
+    kod: "soch", nom: "Soch", belgi: "💇", guruh: "soch", oldindan: "bosh", variantlar: [
       { id: "qisqa", nom: "Qisqa" },
       { id: "yonga", nom: "Yonga taralgan" },
       { id: "tikka", nom: "Tikka" },
       { id: "jingalak", nom: "Jingalak" },
       { id: "kal", nom: "Kal" },
-      { id: "chorlama", nom: "Ortga taralgan", qulf: 1 },
-      { id: "uzun", nom: "Uzun", qulf: 2 },
-      { id: "irokez", nom: "Irokez", qulf: 4 },
+      { id: "chorlama", nom: "Ortga taralgan", qulf: 1, yokiDost: 2 },
+      { id: "uzun", nom: "Uzun", qulf: 2, yokiDost: 3 },
+      { id: "irokez", nom: "Irokez", qulf: 4, yokiDost: 5 },
+      { id: "ikkiga", nom: "O'rtasidan ajratilgan" },
+      { id: "mayda_jingalak", nom: "Mayda jingalak" },
+      { id: "yonga_chap", nom: "O'ngga taralgan" },
+      { id: "yonga_uzun", nom: "Ko'zga tushgan uzun popuk", qulf: 1, yokiDost: 2 },
+      { id: "chelka", nom: "To'g'ri popuk" },
+      { id: "kok", nom: "Ko'tarilgan (kok)", qulf: 2, yokiDost: 3 },
+      { id: "tepa_kalta", nom: "Qisqa olingan" },
+      { id: "afro", nom: "Afro", qulf: 3, yokiDost: 4 },
+      { id: "dum", nom: "Tepada tugun", qulf: 2, yokiDost: 3 },
+      { id: "tolqin", nom: "To'lqinsimon", qulf: 1, yokiDost: 2 },
+      { id: "fade", nom: "Fade" },
     ],
   },
   {
-    kod: "soch_rang", nom: "Soch rangi", variantlar: [
+    kod: "soch_rang", nom: "Soch rangi", belgi: "🌈", guruh: "soch", oldindan: "rang", variantlar: [
       { id: "qora", nom: "Qora", rang: "#1f1a17" },
       { id: "jigar", nom: "Jigarrang", rang: "#5b3a24" },
       { id: "malla", nom: "Malla", rang: "#a0522d" },
-      { id: "sariq", nom: "Sariq", rang: "#d9a441", qulf: 2 },
-      { id: "oq", nom: "Oqargan", rang: "#c9c9c9", qulf: 3 },
-      { id: "kok", nom: "Ko'k", rang: "#3d7bff", qulf: 5 },
+      { id: "sariq", nom: "Sariq", rang: "#d9a441", qulf: 2, yokiDost: 3 },
+      { id: "oq", nom: "Oqargan", rang: "#c9c9c9", qulf: 3, yokiDost: 4 },
+      { id: "kok", nom: "Ko'k", rang: "#3d7bff", qulf: 5, yokiDost: 6 },
+      { id: "platina", nom: "Platina", rang: "#efe3b8", qulf: 2, yokiDost: 3 },
+      { id: "qizil", nom: "Qizil", rang: "#c8352b", qulf: 3, yokiDost: 4 },
+      { id: "pushti", nom: "Pushti", rang: "#ff7eb6", qulf: 4, yokiDost: 5 },
+      { id: "kumush", nom: "Kumush", rang: "#aab4c8", qulf: 4, yokiDost: 5 },
     ],
   },
   {
-    kod: "koz", nom: "Ko'z", variantlar: [
-      { id: "oddiy", nom: "Oddiy" },
-      { id: "kulgan", nom: "Kulgan" },
-      { id: "uyquchi", nom: "Uyqusiragan" },
-      { id: "jiddiy", nom: "Jiddiy" },
-      { id: "kozmunchoq", nom: "Ko'z qisgan", qulf: 1 },
-    ],
-  },
-  {
-    kod: "moylov", nom: "Mo'ylov / soqol", variantlar: [
+    kod: "moylov", nom: "Mo'ylov / soqol", belgi: "🧔", guruh: "soch", oldindan: "bosh", variantlar: [
       { id: "yoq", nom: "Yo'q" },
       { id: "moylov", nom: "Mo'ylov" },
       { id: "qalin_moylov", nom: "Qalin mo'ylov" },
       { id: "qirqma", nom: "Kalta soqol" },
-      { id: "echki", nom: "Echki soqol", qulf: 1 },
-      { id: "toliq", nom: "To'liq soqol", qulf: 3 },
+      { id: "echki", nom: "Echki soqol", qulf: 1, yokiDost: 2 },
+      { id: "toliq", nom: "To'liq soqol", qulf: 3, yokiDost: 4 },
+      { id: "ingichka", nom: "Ingichka mo'ylov" },
+      { id: "qirra", nom: "Jag' chizig'i", qulf: 1, yokiDost: 2 },
+      { id: "ortacha", nom: "O'rtacha soqol", qulf: 2, yokiDost: 3 },
     ],
   },
+
+  /* ---------------- kiyim ---------------- */
   {
-    kod: "kozoynak", nom: "Ko'zoynak", variantlar: [
-      { id: "yoq", nom: "Yo'q" },
-      { id: "oddiy", nom: "Oddiy" },
-      { id: "quyosh", nom: "Quyosh ko'zoynagi", qulf: 2 },
-    ],
-  },
-  {
-    kod: "bosh", nom: "Bosh kiyim", variantlar: [
+    kod: "bosh", nom: "Bosh kiyim", belgi: "🧢", guruh: "kiyim", oldindan: "bosh", variantlar: [
       { id: "yoq", nom: "Yo'q" },
       { id: "kepka", nom: "Kepka" },
       { id: "doppi", nom: "Do'ppi" },
-      { id: "shapka", nom: "Qishki shapka", qulf: 1 },
-      { id: "quloqchin", nom: "Quloqchin", qulf: 3 },
-      { id: "toj", nom: "Toj", qulf: 8 },
+      { id: "shapka", nom: "Qishki shapka", qulf: 1, yokiDost: 2 },
+      { id: "quloqchin", nom: "Quloqchin", qulf: 3, yokiDost: 4 },
+      { id: "toj", nom: "Toj", qulf: 8, yokiDost: 9 },
+      { id: "kapyushon", nom: "Kapyushon" },
+      { id: "teskari_kepka", nom: "Teskari kepka" },
+      { id: "bandana", nom: "Bandana" },
+      { id: "qorbobo", nom: "Qor bobo qalpog'i" },
+      { id: "beret", nom: "Beret", qulf: 2, yokiDost: 3 },
     ],
   },
   {
-    kod: "kiyim", nom: "Kiyim", variantlar: [
+    kod: "kozoynak", nom: "Ko'zoynak", belgi: "🕶", guruh: "kiyim", oldindan: "bosh", variantlar: [
+      { id: "yoq", nom: "Yo'q" },
+      { id: "oddiy", nom: "Oddiy" },
+      { id: "quyosh", nom: "Quyosh ko'zoynagi", qulf: 2, yokiDost: 3 },
+      { id: "dumaloq", nom: "Yo'g'on dumaloq" },
+      { id: "kvadrat", nom: "Kvadrat", qulf: 1, yokiDost: 2 },
+      { id: "sport", nom: "Sport ko'zoynak", qulf: 3, yokiDost: 4 },
+    ],
+  },
+  {
+    kod: "kiyim", nom: "Kiyim", belgi: "👕", guruh: "kiyim", oldindan: "tana", variantlar: [
       { id: "futbolka", nom: "Futbolka" },
       { id: "xudi", nom: "Xudi" },
       { id: "koylak", nom: "Ko'ylak" },
-      { id: "sport", nom: "Sport kiyim", qulf: 1 },
-      { id: "pijama", nom: "Pijama", qulf: 2 },
-      { id: "chopon", nom: "Chopon", qulf: 4 },
+      { id: "sport", nom: "Sport kiyim", qulf: 1, yokiDost: 2 },
+      { id: "pijama", nom: "Pijama", qulf: 2, yokiDost: 3 },
+      { id: "chopon", nom: "Chopon", qulf: 4, yokiDost: 5 },
+      { id: "kapyushonka", nom: "Kapyushonka (zip)" },
+      { id: "futbolka_rasm", nom: "Rasmli futbolka" },
+      { id: "svitr", nom: "Yangi yil sviteri" },
+      { id: "jinsi", nom: "Jinsi kurtka", qulf: 1, yokiDost: 2 },
+      { id: "kurtka", nom: "Puxovik", qulf: 2, yokiDost: 3 },
+      { id: "kostyum", nom: "Kostyum", qulf: 3, yokiDost: 4 },
+      { id: "palto", nom: "Palto", qulf: 5, yokiDost: 6 },
     ],
   },
   {
-    kod: "kiyim_rang", nom: "Kiyim rangi", variantlar: [
+    kod: "kiyim_rang", nom: "Kiyim rangi", belgi: "🎨", guruh: "kiyim", oldindan: "rang", variantlar: [
       { id: "kok", nom: "Ko'k", rang: "#3b82f6" },
       { id: "qizil", nom: "Qizil", rang: "#ef4444" },
       { id: "yashil", nom: "Yashil", rang: "#22c55e" },
       { id: "qora", nom: "Qora", rang: "#27272a" },
       { id: "oq", nom: "Oq", rang: "#f4f4f5" },
-      { id: "sariq", nom: "Sariq", rang: "#facc15", qulf: 1 },
-      { id: "binafsha", nom: "Binafsha", rang: "#8b5cf6", qulf: 2 },
-      { id: "oltin", nom: "Oltin", rang: "#d4a017", qulf: 6 },
+      { id: "sariq", nom: "Sariq", rang: "#facc15", qulf: 1, yokiDost: 2 },
+      { id: "binafsha", nom: "Binafsha", rang: "#8b5cf6", qulf: 2, yokiDost: 3 },
+      { id: "oltin", nom: "Oltin", rang: "#d4a017", qulf: 6, yokiDost: 7 },
+      { id: "toq_kok", nom: "To'q ko'k", rang: "#1e3a8a" },
+      { id: "jigarrang", nom: "Jigarrang", rang: "#7c4a2d" },
+      { id: "kulrang", nom: "Kulrang", rang: "#9ca3af" },
+      { id: "bordo", nom: "Bordo", rang: "#7f1d1d" },
+      { id: "pushti", nom: "Pushti", rang: "#f472b6", qulf: 1, yokiDost: 2 },
+      { id: "xaki", nom: "Xaki", rang: "#7a8450", qulf: 2, yokiDost: 3 },
     ],
   },
   {
-    kod: "qol", nom: "Qo'lida", variantlar: [
+    kod: "shim", nom: "Shim", belgi: "👖", guruh: "kiyim", oldindan: "tana", variantlar: [
+      { id: "kok_jinsi", nom: "Ko'k jinsi" },
+      { id: "qora", nom: "Qora shim" },
+      { id: "kulrang", nom: "Kulrang shim" },
+      { id: "xaki", nom: "Xaki shim", qulf: 1, yokiDost: 2 },
+      { id: "sport", nom: "Sport shim" },
+      { id: "shorti", nom: "Shorti" },
+      { id: "yirtiq", nom: "Yirtiq jinsi", qulf: 2, yokiDost: 3 },
+    ],
+  },
+  {
+    kod: "oyoq", nom: "Oyoq kiyim", belgi: "👟", guruh: "kiyim", oldindan: "tana", variantlar: [
+      { id: "krossovka", nom: "Krossovka" },
+      { id: "oq_krossovka", nom: "Oq krossovka" },
+      { id: "qora_tufli", nom: "Qora tufli", qulf: 1, yokiDost: 2 },
+      { id: "shippak", nom: "Uy shippagi" },
+      { id: "etik", nom: "Etik", qulf: 2, yokiDost: 3 },
+    ],
+  },
+  {
+    kod: "aksessuar", nom: "Bezak", belgi: "📿", guruh: "kiyim", oldindan: "tana", variantlar: [
+      { id: "yoq", nom: "Yo'q" },
+      { id: "sharf", nom: "Sharf" },
+      { id: "ryukzak", nom: "Ryukzak" },
+      { id: "quloqchin_boyin", nom: "Bo'yindagi quloqchin" },
+      { id: "babochka", nom: "Babochka", qulf: 1, yokiDost: 2 },
+      { id: "soat", nom: "Soat", qulf: 2, yokiDost: 3 },
+      { id: "zanjir", nom: "Oltin zanjir", qulf: 3, yokiDost: 4 },
+      { id: "medal", nom: "Medal", qulf: 7, yokiDost: 8 },
+    ],
+  },
+
+  /* ---------------- narsa ---------------- */
+  {
+    kod: "qol", nom: "Qo'lida", belgi: "🎸", guruh: "narsa", oldindan: "tana", variantlar: [
       { id: "yoq", nom: "Hech narsa" },
       { id: "telefon", nom: "Telefon" },
       { id: "piyola", nom: "Piyola" },
-      { id: "kitob", nom: "Kitob", qulf: 1 },
-      { id: "gantel", nom: "Gantel", qulf: 2 },
-      { id: "supurgi", nom: "Supurgi", qulf: 3 },
+      { id: "kitob", nom: "Kitob", qulf: 1, yokiDost: 2 },
+      { id: "gantel", nom: "Gantel", qulf: 2, yokiDost: 3 },
+      { id: "supurgi", nom: "Supurgi", qulf: 3, yokiDost: 4 },
+      { id: "noutbuk", nom: "Noutbuk", qulf: 1, yokiDost: 2 },
+      { id: "gitara", nom: "Gitara", qulf: 2, yokiDost: 3 },
+      { id: "top", nom: "Futbol to'pi" },
+      { id: "non", nom: "Non" },
+      { id: "choynak", nom: "Choynak" },
+      { id: "sovga", nom: "Sovg'a" },
+      { id: "qahva", nom: "Qahva" },
+      { id: "shashlik", nom: "Shashlik", qulf: 1, yokiDost: 2 },
     ],
   },
   {
-    kod: "fon", nom: "Xona foni", variantlar: [
-      { id: "binafsha", nom: "Kechki", rang: "#3b2a6b" },
-      { id: "shaftoli", nom: "Shaftoli", rang: "#f59e7b" },
-      { id: "dengiz", nom: "Dengiz", rang: "#1e6f8f" },
-      { id: "yalpiz", nom: "Yalpiz", rang: "#3aa17e", qulf: 1 },
-      { id: "gilos", nom: "Gilos", rang: "#a3214a", qulf: 3 },
-      { id: "tun", nom: "Yulduzli tun", rang: "#0f172a", qulf: 5 },
+    // Eski `fon` kategoriyasi O'RNIGA. Sahnani boshqa joy chizadi; bu yerda faqat
+    // id/nom/qulf va zaxira rangi (devor rangi — rasm yuklanmaguncha plitkada ko'rinadi).
+    kod: "xona", nom: "Xona", belgi: "🏠", guruh: "narsa", oldindan: "xona", variantlar: [
+      { id: "kechki", nom: "Kechki xona", rang: "#3b2a6b" },
+      { id: "qishki", nom: "Qishki xona", rang: "#8ec5e8", qulf: 1, yokiDost: 2 },
+      { id: "choyxona", nom: "Choyxona", rang: "#b5651d", qulf: 2, yokiDost: 3 },
+      { id: "neon", nom: "Neon", rang: "#2a0a4a", qulf: 3, yokiDost: 5 },
+      { id: "bog", nom: "Bog'", rang: "#4fae6f", qulf: 4, yokiDost: 4 },
+      { id: "kosmos", nom: "Kosmos", rang: "#0b1230", qulf: 6, yokiDost: 6 },
     ],
   },
 ];
@@ -360,15 +512,25 @@ export function standartKorinish(): Korinish {
 }
 
 /**
+ * Variant ochiqmi: yo'l 1 — o'zi yetarli test topshirgan (`qulf`), yo'l 2 —
+ * uni yetarli uydosh o'ynagan (`yokiDost`). Qulfsiz variant doim ochiq.
+ */
+export function variantOchiqmi(v: Variant, ochilgan: number, topshirganlar: number): boolean {
+  if ((v.qulf ?? 0) <= ochilgan) return true;
+  return v.yokiDost !== undefined && topshirganlar >= v.yokiDost;
+}
+
+/**
  * Mijoz yuborgan ko'rinishni tekshiradi. Noma'lum kategoriya tashlab
- * yuboriladi, noma'lum yoki YOPIQ variant — xato (jim almashtirilmaydi:
- * odam "saqladim" deb o'ylab, boshqa narsa ko'rmasin).
+ * yuboriladi (eski mijoz yuborgan `fon` ham shunday), noma'lum yoki YOPIQ
+ * variant — xato (jim almashtirilmaydi: odam "saqladim" deb o'ylab, boshqa
+ * narsa ko'rmasin).
  */
 export function korinishniTekshir(
   kirish: unknown,
   ochilgan: number,
   /** Egasi haqida testni tugatganlar soni — `yokiDost` qulflari shu bilan ochiladi */
-  _topshirganlar = 0,
+  topshirganlar = 0,
 ): { ok: true; korinish: Korinish } | { ok: false; xato: string } {
   if (!kirish || typeof kirish !== "object") return { ok: false, xato: "ko'rinish yo'q" };
   const k = standartKorinish();
@@ -377,8 +539,10 @@ export function korinishniTekshir(
     if (qiymat === undefined) continue;
     const v = kat.variantlar.find((x) => x.id === qiymat);
     if (!v) return { ok: false, xato: `${kat.nom}: bunday variant yo'q` };
-    if ((v.qulf ?? 0) > ochilgan) {
-      return { ok: false, xato: `${kat.nom} — "${v.nom}" hali yopiq: yana ${(v.qulf ?? 0) - ochilgan} ta test topshir` };
+    if (!variantOchiqmi(v, ochilgan, topshirganlar)) {
+      const yana = (v.qulf ?? 0) - ochilgan;
+      const yoli = v.yokiDost !== undefined ? ` yoki ${v.yokiDost} ta uydosh sen haqingdagi testni tugatsin` : "";
+      return { ok: false, xato: `${kat.nom} — "${v.nom}" hali yopiq: yana ${yana} ta test topshir${yoli}` };
     }
     k[kat.kod] = v.id;
   }
@@ -390,6 +554,11 @@ export function korinishniTekshir(
  * qo'shilgan bo'lsa yoki variant katalogdan chiqarilgan bo'lsa ham
  * personaj buzilmay chiqsin. Qulf bu yerda tekshirilmaydi — bir marta
  * ochilgan narsa qaytib yopilmaydi.
+ *
+ * BIR MARTALIK ISTISNO: eski `fon` kategoriyasi KATALOGdan olib tashlandi
+ * (o'rniga `xona`). Bazada qolgan `fon` qiymatlari bu yerda shunchaki
+ * e'tiborga olinmaydi (kategoriyalar KATALOG bo'yicha aylanadi) — migratsiya
+ * kerak emas. Umuman esa variant id'larini olib tashlash yo'q (yuqoridagi qoida).
  */
 export function korinishniToldir(saqlangan: unknown): Korinish {
   const k = standartKorinish();

@@ -1329,3 +1329,178 @@ CREATE TABLE IF NOT EXISTS guruh_savoli_ovozlari (
 );
 
 CREATE INDEX IF NOT EXISTS guruh_savoli_ovozlari_user_idx ON guruh_savoli_ovozlari (user_id);
+
+-- ---------------------------------------------------------------------------
+-- 🧍 UYDOSHLAR, 2-BOSQICH — tilak, Yangi yil qutisi, rasm, chiroq, guruh o'yini,
+-- "Kim ko'proq?", Mafiya kechasi. Hammasi O'YIN: `faollik`ka, navbatga,
+-- to'lovga hech narsa yozmaydi. Hammasi append-only (yuqoridagi bayonotlar
+-- tegilmagan).
+-- ---------------------------------------------------------------------------
+
+-- `uydosh_profil` yangi ustunlari — hammasi "oxirgi marta qachon" lahzasi
+-- (bayroq emas): eslatma holatdan qayta hisoblanadi, ya'ni `eslatmalarniTekshir`
+-- necha marta chaqirilsa ham bir xabar ikki marta ketmaydi.
+--   hisobot_ts        — "📊 Tablo hisoboti" DM oxirgi marta qachon ketgan
+--   quti_ochildi_ts   — "📮 Yangi yil quting ochildi" DM ketgan lahza (BIR MARTA)
+--   guruhga_joylandi  — tablo rasmi guruhga oxirgi marta qachon chiqqan (6 soatlik limit)
+ALTER TABLE uydosh_profil ADD COLUMN IF NOT EXISTS hisobot_ts TIMESTAMPTZ;
+ALTER TABLE uydosh_profil ADD COLUMN IF NOT EXISTS quti_ochildi_ts TIMESTAMPTZ;
+ALTER TABLE uydosh_profil ADD COLUMN IF NOT EXISTS guruhga_joylandi TIMESTAMPTZ;
+
+-- Tilak: boshqaning tablosiga osilgan qisqa matn. (kimdan, kimga) bo'yicha
+-- BITTA qator — qayta yuborilsa matn yangilanadi. Mazmuni faqat egasiga va
+-- yozganga ko'rinadi, boshqalar faqat 💌 belgisini ko'radi (API'da tekshiriladi).
+-- `javob` — egasi bot orqali bergan javob.
+CREATE TABLE IF NOT EXISTS uydosh_tilaklar (
+  id         SERIAL PRIMARY KEY,
+  kimdan_id  INT NOT NULL REFERENCES users(id),
+  kimga_id   INT NOT NULL REFERENCES users(id),
+  matn       TEXT NOT NULL CHECK (char_length(matn) BETWEEN 1 AND 200),
+  javob      TEXT CHECK (javob IS NULL OR char_length(javob) <= 300),
+  javob_ts   TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  yangilandi TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (kimdan_id, kimga_id),
+  CHECK (kimdan_id <> kimga_id)
+);
+CREATE INDEX IF NOT EXISTS uydosh_tilaklar_kimga_idx ON uydosh_tilaklar (kimga_id);
+
+-- Yangi yil qutisi maktublari. (kimdan, kimga) bo'yicha bitta qator; o'ziga
+-- yozish MUMKIN (kimdan = kimga, shuning uchun CHECK yo'q). Faqat 1-yanvargacha
+-- yoziladi/o'chiriladi (kod tekshiradi — vaqt bazada emas, `uydoshQuti.ts` da).
+-- `imzosiz` — egasi ochilgandan keyin ham yuboruvchini ko'rmaydi.
+CREATE TABLE IF NOT EXISTS uydosh_maktublar (
+  id         SERIAL PRIMARY KEY,
+  kimdan_id  INT NOT NULL REFERENCES users(id),
+  kimga_id   INT NOT NULL REFERENCES users(id),
+  matn       TEXT NOT NULL CHECK (char_length(matn) BETWEEN 1 AND 1000),
+  imzosiz    BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  yangilandi TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (kimdan_id, kimga_id)
+);
+CREATE INDEX IF NOT EXISTS uydosh_maktublar_kimga_idx ON uydosh_maktublar (kimga_id);
+
+-- Mini App'da chizilgan rasmlar (story, tablo, natija, tabriknoma) — baytlar
+-- Postgres'da (alohida fayl ombori yo'q). `id` UUID: GET /api/uydosh?rasm=<id>
+-- autentifikatsiyasiz beriladi (Telegram story serverlari yuklab olishi uchun),
+-- shuning uchun topib bo'lmaydigan bo'lishi SHART — ketma-ket raqam EMAS.
+CREATE TABLE IF NOT EXISTS uydosh_rasmlar (
+  id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id    INT NOT NULL REFERENCES users(id),
+  turi       TEXT NOT NULL CHECK (turi IN ('story', 'tablo', 'natija', 'tabriknoma')),
+  mime       TEXT NOT NULL CHECK (mime IN ('image/jpeg', 'image/png')),
+  bayt       BYTEA NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS uydosh_rasmlar_user_idx ON uydosh_rasmlar (user_id, created_at DESC);
+
+-- Tabriknoma: rasm + matn, qabul qiluvchining DM'iga. `yetdi` — DM haqiqatan
+-- yetgani (bot bloklangan bo'lishi mumkin). Kunlik limit shu jadvaldan sanaladi.
+CREATE TABLE IF NOT EXISTS uydosh_tabriknomalar (
+  id         SERIAL PRIMARY KEY,
+  kimdan_id  INT NOT NULL REFERENCES users(id),
+  kimga_id   INT NOT NULL REFERENCES users(id),
+  rasm_id    UUID REFERENCES uydosh_rasmlar(id),
+  matn       TEXT NOT NULL DEFAULT '',
+  yetdi      BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS uydosh_tabriknomalar_kimdan_idx ON uydosh_tabriknomalar (kimdan_id, created_at DESC);
+
+-- Kunlik chiroq (xonalar musobaqasi): bir odam bir Toshkent kunida BIR marta
+-- (PRIMARY KEY). `room_id` bosilgan paytdagi xona — MUZLATILGAN: odam keyin
+-- boshqa xonaga ko'chsa ham eski chiroqlar o'z xonasida qoladi.
+CREATE TABLE IF NOT EXISTS uydosh_chiroqlar (
+  user_id INT NOT NULL REFERENCES users(id),
+  sana    DATE NOT NULL,
+  room_id INT REFERENCES rooms(id),
+  vaqt    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, sana)
+);
+CREATE INDEX IF NOT EXISTS uydosh_chiroqlar_xona_idx ON uydosh_chiroqlar (room_id);
+
+-- Guruh o'yini "🎅 Kim bu?". Bitta guruhda bir vaqtda BITTA ketayotgan o'yin —
+-- qisman UNIQUE indeks (kod emas, baza kafolatlaydi: ikki kishi bir vaqtda
+-- /oyin bossa ikkinchisi jim rad etiladi). `oxirgi_ts` — oxirgi harakat:
+-- 2 soat jim tursa `eslatmalarniTekshir` o'yinni yopadi. Bu O'YIN HISOBI,
+-- `faollik` reytingi emas.
+CREATE TABLE IF NOT EXISTS uydosh_oyinlar (
+  id            SERIAL PRIMARY KEY,
+  chat_id       BIGINT NOT NULL,
+  boshlovchi_id INT NOT NULL REFERENCES users(id),
+  holat         TEXT NOT NULL DEFAULT 'ketyapti' CHECK (holat IN ('ketyapti', 'tugadi')),
+  raundlar_soni INT NOT NULL CHECK (raundlar_soni BETWEEN 1 AND 20),
+  raund         INT NOT NULL DEFAULT 0,
+  oxirgi_ts     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  tugadi_ts     TIMESTAMPTZ
+);
+CREATE UNIQUE INDEX IF NOT EXISTS uydosh_oyinlar_bitta_ketyapti
+  ON uydosh_oyinlar (chat_id) WHERE holat = 'ketyapti';
+
+-- Raund: egasi + 3 ta misol (savol kodlari) + 4 nom (variantlar = user id'lar,
+-- ALLAQACHON aralashtirilgan tartibda — tugma tartibi har tahrirlashda bir xil).
+CREATE TABLE IF NOT EXISTS uydosh_raundlar (
+  id         SERIAL PRIMARY KEY,
+  oyin_id    INT NOT NULL REFERENCES uydosh_oyinlar(id) ON DELETE CASCADE,
+  raqam      INT NOT NULL,
+  egasi_id   INT NOT NULL REFERENCES users(id),
+  savollar   JSONB NOT NULL,
+  variantlar JSONB NOT NULL,
+  msg_id     INT,
+  holat      TEXT NOT NULL DEFAULT 'ochiq' CHECK (holat IN ('ochiq', 'yopilgan')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (oyin_id, raqam)
+);
+
+CREATE TABLE IF NOT EXISTS uydosh_raund_javoblari (
+  raund_id     INT NOT NULL REFERENCES uydosh_raundlar(id) ON DELETE CASCADE,
+  user_id      INT NOT NULL REFERENCES users(id),
+  tanlangan_id INT NOT NULL,
+  togri        BOOLEAN NOT NULL,
+  vaqt         TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (raund_id, user_id)
+);
+
+-- "Kim ko'proq?" — uy bo'yicha ovoz berish. Har a'zo har savolda BIR odamga
+-- (PRIMARY KEY) ovoz beradi va o'zgartira oladi. Ovozlar ANONIM: API hech
+-- qachon "kim kimga" ni qaytarmaydi, faqat ovoz beruvchining O'Z tanlovini.
+CREATE TABLE IF NOT EXISTS uydosh_umumiy_ovozlar (
+  savol_kod TEXT NOT NULL,
+  kim_id    INT NOT NULL REFERENCES users(id),
+  kimga_id  INT NOT NULL REFERENCES users(id),
+  vaqt      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (savol_kod, kim_id),
+  CHECK (kim_id <> kimga_id)
+);
+CREATE INDEX IF NOT EXISTS uydosh_umumiy_ovozlar_kimga_idx ON uydosh_umumiy_ovozlar (savol_kod, kimga_id);
+
+-- "🎭 Mafiya kechasi" — bugun kechqurun o'ynash uchun yig'ilish. Kuniga BITTA
+-- e'lon (`sana` UNIQUE). `vaqt` — boshlanish lahzasi. `guruh_msg_id` — guruhdagi
+-- jonli ro'yxat xabari (tahrirlanadi). `rollar_tarqatildi`, `eslatma_ketdi`,
+-- `yiguldi_ts` — "BIR MARTA" ishlar: har biri lahza, eslatma holatdan hisoblanadi.
+-- (Eski `mafiya_kechalari` — Davra bo'limining alohida, soddaroq ro'yxati.)
+CREATE TABLE IF NOT EXISTS uydosh_mafiya (
+  id                SERIAL PRIMARY KEY,
+  egasi_id          INT NOT NULL REFERENCES users(id),
+  sana              DATE NOT NULL UNIQUE,
+  vaqt              TIMESTAMPTZ NOT NULL,
+  izoh              TEXT NOT NULL DEFAULT '',
+  chat_id           BIGINT,
+  guruh_msg_id      INT,
+  rollar_tarqatildi TIMESTAMPTZ,
+  eslatma_ketdi     TIMESTAMPTZ,
+  yiguldi_ts        TIMESTAMPTZ,
+  created_at        TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- `rol` MAXFIY: faqat shu odamning o'z DM'iga boradi, API va guruhga chiqmaydi.
+CREATE TABLE IF NOT EXISTS uydosh_mafiya_qatnashchilar (
+  mafiya_id INT NOT NULL REFERENCES uydosh_mafiya(id) ON DELETE CASCADE,
+  user_id   INT NOT NULL REFERENCES users(id),
+  rol       TEXT CHECK (rol IS NULL OR rol IN ('mafiya', 'komissar', 'doktor', 'tinch')),
+  qoshildi  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (mafiya_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS uydosh_mafiya_qatnashchilar_user_idx ON uydosh_mafiya_qatnashchilar (user_id);

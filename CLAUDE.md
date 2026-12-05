@@ -651,8 +651,61 @@ tablosiga osiladi. Navbat/to'lov/`faollik`ka HECH QANDAY ta'siri yo'q.
   ochiladi (pul emas). Saqlashda server tekshiradi.
 - Test tugaganda egasiga DM (`uydoshTopshirdiMatni`); javobsiz egasiga
   "👉 Unga eslat" — `turtkiniEgalla`, 12 soatda bir marta.
-- 2-bosqich (hali yo'q): Yangi yil qutisi, story, guruh o'yini, xonalar
-  musobaqasi, ChatGPT'da chizilgan stikerlar (`ilova.js` `STIKERLAR`).
+
+### 2-bosqich: tilak, quti, rasm, chiroq, guruh o'yini, "Kim ko'proq?", Mafiya, yutuqlar
+
+Hammasi O'YIN: `faollik`ka, navbatga, to'lovga yozmaydi. Sof qoidalar (testli):
+`uydoshQuti.ts` (quti/hisobot/xonalar), `uydoshYilYakuni.ts`, `uydoshOyin.ts`,
+`uydoshUmumiy.ts`, `uydoshMafiya.ts`, `uydoshYutuq.ts`, `uydoshRasm.ts`. SQL:
+`uydoshBaza.ts`, `uydoshOyinBaza.ts`, `uydoshUmumiyBaza.ts`,
+`uydoshMafiyaBaza.ts`, `uydoshStatistika.ts`. Telegram: `handlers/uydoshTilak.ts`,
+`uydoshOyin.ts`, `uydoshMafiya.ts`. Jadvallar `schema.sql` oxirida (`uydosh_*`).
+
+- **Tilak** (`uydosh_tilaklar`): (kimdan, kimga) bo'yicha BITTA qator, qayta
+  yuborilsa matn yangilanadi. Mazmuni faqat EGASIGA (`tilaklarim`) va yozganga;
+  boshqalar tablo qatorida faqat `tilak: true` (💌) ko'radi — mazmunni
+  boshqa amalga qo'shmang. "💬 Javob berish" (`tilak_javob:<id>`) →
+  `flow_state` `{tur:"tilak_javob"}` → yozganga DM.
+- **Yangi yil qutisi** (`uydosh_maktublar`): yozish/o'chirish FAQAT
+  `QUTI_OCHILISH` (2027-01-01 00:00 Toshkent) gacha. Ochilishdan oldin API
+  faqat `{soni, ishoralar}` qaytaradi (🚪 N-xonadan / 🕵️ sirli / 💌 o'zingdan,
+  alifbo tartibida — yuborish tartibi sirni ochmasin); imzosiz maktubda ochilgandan
+  keyin ham `kimdan = null`. "Quting ochildi" DM — `uydosh_profil.quti_ochildi_ts`
+  (bir marta, egallab yuboriladi, yetmasa qaytariladi).
+- **Rasm** (`uydosh_rasmlar`, bytea): `rasmniOqi` dataURL, tur, hajm (2.5 MB) va
+  JPEG/PNG baytlarini tekshiradi. `GET /api/uydosh?rasm=<uuid>` autentifikatsiyasiz
+  (Telegram story serverlari uchun) — himoya uuid'ning topilmasligi, shuning uchun
+  id HECH QACHON ketma-ket raqam bo'lmasin. Limit: 30 rasm/kun. `guruhgaJoyla`
+  va `tabriknoma` faqat O'ZINING rasmini oladi; guruhga 6 soatda bir marta
+  (`guruhga_joylandi`), tabriknoma 10/kun.
+- **Chiroq / xonalar**: bir odam bir Toshkent kunida bitta chiroq
+  (`uydosh_chiroqlar`, PRIMARY KEY); `room_id` bosilgan paytdagi — MUZLATILGAN.
+  `testlar` esa hozirgi xona a'zolarining tugallangan urinishlari.
+- **"🎅 Kim bu?"** (`uydosh_oyinlar/raundlar/raund_javoblari`): guruhda bir vaqtda
+  BITTA o'yin — qisman UNIQUE indeks. Raund ham, javob ham atomik (`FOR UPDATE`,
+  `raundniYop`) — ikki marta bosish/ikkita "⏭ Keyingi" raundni ikki marta
+  oshkor qilmaydi. Misollar egasining O'SHA PAYTDAGI javoblari (`savollar`
+  JSONB'da nusxa). O'yin hisobi faqat shu o'yin ichida — `faollik`ka yozilmaydi.
+  2 soat jim tursa `eslatmalarniTekshir` (`jimOyinlarniYop`) yopadi.
+- **"Kim ko'proq?"** (`uydosh_umumiy_ovozlar`): savol `kod`lari o'zgarmaydi. Ovozlar
+  ANONIM — API hech qachon "kim kimga"ni qaytarmaydi, faqat ovoz beruvchining
+  O'Z tanlovi (`menOvozim`). Unvon: birinchi o'rin va kamida 2 ovoz (tenglar hammasi).
+- **Mafiya kechasi** (`uydosh_mafiya*`): kuniga bitta e'lon (`sana` UNIQUE), egasi
+  vaqtni o'zi tanlaydi. Guruh tugmalari, Mini App va API bitta funksiyadan
+  o'tadi (`mafiyaQoshilish`). Rol MAXFIY: faqat o'z DM'iga, guruh xabari va API'da
+  YO'Q. "Jamoa yig'ildi" (6 kishi) va 30 daqiqa eslatma — `yiguldi_ts`/`eslatma_ketdi`
+  lahzalari, bir marta. Eski "Davra" (12e5c10: `api/davra.ts`, `core/mafiya.ts`,
+  `guruhSavoli.ts`, `yutuqlar.ts`) shu bilan takrorlangani uchun KODI olib tashlandi;
+  jadvallari (`mafiya_kechalari`, `mafiya_qatnashuv`, `guruh_savollari`…) tarix sifatida qoldi.
+- **Yutuqlar** — jadval yo'q, har o'qishda sonlardan hisoblanadi (`yutuqHisobi`).
+- **Yil yakuni** — 2026-12-28 dan, faqat mavjud ma'lumotdan; PUL SUMMALARI va
+  to'lov harakati hech qachon kirmaydi.
+- **Tablo hisoboti** DM (`hisobotKerakmi`): 20:00 dan keyin, kuniga bitta,
+  yangi tugallangan urinish bo'lsa va kamida 2 kishi o'ynagan. Hammasi
+  `eslatmalarniTekshir` ichida, arzon tekshiruv (soat/sana) birinchi; egallash
+  `hisobot_ts` bo'yicha atomik.
+- Hali yo'q: ChatGPT'da chizilgan stikerlar (`/uydosh/stiker/*.png`, yo'q bo'lsa emoji)
+  va karta fonlari (`/uydosh/karta/karta-N.jpg`, yo'q bo'lsa gradient).
 
 ## Vercel: never `sql.end()` inside a request handler
 

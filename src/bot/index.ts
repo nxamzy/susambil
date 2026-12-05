@@ -15,6 +15,9 @@ import * as vazifalar from "./handlers/vazifalar.js";
 import * as sozlamalar from "./handlers/sozlamalar.js";
 import * as xabar from "./handlers/xabar.js";
 import * as hisobot from "./handlers/hisobot.js";
+import * as uydoshTilak from "./handlers/uydoshTilak.js";
+import * as uydoshOyin from "./handlers/uydoshOyin.js";
+import * as uydoshMafiya from "./handlers/uydoshMafiya.js";
 import * as messages from "./handlers/messages.js";
 import { chatTozalash } from "./tozalash.js";
 
@@ -67,6 +70,9 @@ export function botYarat(): Bot {
   xabar.register(bot);
   hisobot.register(bot);
   photos.register(bot);
+  uydoshTilak.register(bot);
+  uydoshOyin.register(bot);
+  uydoshMafiya.register(bot);
   messages.register(bot);
 
   // Long polling uchun qo'shimcha to'siq (yuqoridagi chegara o'tkazib
@@ -102,6 +108,7 @@ export async function buyruqlarniOrnat(bot: Bot): Promise<void> {
     { command: "kerak", description: "Uyga nima kerak — tugaganini belgilash" },
     { command: "shikoyat", description: "Anonim shikoyat — ismingiz ko'rinmaydi" },
     { command: "uydoshlar", description: "Kim seni qanchalik biladi — o'yin" },
+    { command: "oyin", description: "Guruhda \"Kim bu?\" o'yini" },
     { command: "qollanma", description: "Botda nima bor — bitta rasmda" },
     { command: "yordam", description: "Buyruqlar ro'yxati" },
   ]);

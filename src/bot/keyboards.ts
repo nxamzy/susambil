@@ -945,3 +945,36 @@ export function narsalarTugmasi(): InlineKeyboard {
 export function uydoshKeyboard(url: string, matn = "🧍 Uydoshlarni ochish", profilId?: number): InlineKeyboard {
   return new InlineKeyboard().webApp(matn, profilId ? `${url}#/profil/${profilId}` : url);
 }
+
+/* ------------------------------------------------------------------------ */
+/* 🧍 Uydoshlar, 2-bosqich: callback matnlari va tugmalar                   */
+/* ------------------------------------------------------------------------ */
+
+/** Tablo egasi tilakka javob berish tugmasi (callback: `tilak_javob:<tilakId>`). */
+export const TILAK_JAVOB_TUGMA = "💬 Javob berish";
+export const tilakJavobKeyboard = (tilakId: number): InlineKeyboard =>
+  new InlineKeyboard().text(TILAK_JAVOB_TUGMA, `tilak_javob:${tilakId}`);
+
+/** Deep link orqali bot ichiga o'tadigan oddiy URL tugma (guruh xabarida web_app ishlamaydi). */
+export const deepLinkTugmasi = (url: string, matn = "🎯 O'ynash"): InlineKeyboard =>
+  new InlineKeyboard().url(matn, url);
+
+/** "🎅 Kim bu?" — raund tugmalari: ism tugmalari (2 ustun) + "⏭ Keyingi". */
+export function oyinRaundKeyboard(raundId: number, variantlar: { id: number; ism: string }[]): InlineKeyboard {
+  const kb = new InlineKeyboard();
+  for (const [i, v] of variantlar.entries()) {
+    kb.text(v.ism, `oyin_javob:${raundId}:${v.id}`);
+    if (i % 2 === 1) kb.row();
+  }
+  if (variantlar.length % 2 === 1) kb.row();
+  return kb.text("⏭ Keyingi", `oyin_keyingi:${raundId}`);
+}
+
+/** Mafiya e'lonining tugmalari. "Rollarni tarqatish" faqat egasi bosa oladi (handler tekshiradi). */
+export function mafiyaKeyboard(id: number): InlineKeyboard {
+  return new InlineKeyboard()
+    .text("✋ Qo'shilaman", `umafiya_qosh:${id}`)
+    .text("🚪 Chiqaman", `umafiya_chiq:${id}`)
+    .row()
+    .text("🎲 Rollarni tarqatish", `umafiya_rol:${id}`);
+}

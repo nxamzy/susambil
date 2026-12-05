@@ -1,124 +1,22 @@
 /*
- * "Bizning uy" Mini App — bitta fayl, build yo'q, framework yo'q.
+ * "Uydoshlar" Mini App — asosiy fayl: marshrutlash va ekranlar.
+ * Yordamchilar `asos.js`, sahna/xona `sahna.js`, rasm eksporti `rasm.js`,
+ * bezash `bezash.js`, varaqlar `varaqlar.js`. Build yo'q, framework yo'q.
  *
- * Qoidalar (sababi bilan):
- *  - Serverdan kelgan har qanday matn (ism, savol, hazil) FAQAT textContent bilan
- *    qo'yiladi. innerHTML'dan faqat Personaj.svg ishlaydi — u bizning o'z
- *    chizmamiz, ichiga foydalanuvchi matni tushmaydi (faqat katalog id/ranglari).
- *  - "Men kimman" mijozda hal qilinmaydi: API X-Init-Data imzosidan biladi.
- *    Natijani ham server hisoblaydi, bu yerda faqat tanlangan variant raqami ketadi.
- *  - Marshrut hash'da (#/profil/5): bot tugmasi to'g'ri profilga ochishi uchun
- *    (`uydoshKeyboard(..., profilId)`).
+ * Bosh ekran = MENING tablom: ochilishi bilan personajim katta, xonamda turibdi.
+ * Hamma qolgan narsa (taklif, maktub, bellashuv...) pastki varaqda.
+ *
+ * Marshrut hash'da (#/profil/5): bot tugmasi to'g'ri profilga ochishi uchun
+ * (`uydoshKeyboard(..., profilId)`).
  */
 (function () {
   "use strict";
 
-  const tg = window.Telegram && window.Telegram.WebApp;
+  const U = window.Uy;
+  const V = U.varaqlar;
+  const { el, qosh, tugma, tit, toast } = U;
+  const tg = U.tg;
   const EKRAN = document.getElementById("ekran");
-  const TOSTLAR = document.getElementById("tostlar");
-  const API_MANZIL = "/api/uydosh";
-  const TELEGRAMDA = Boolean(tg && tg.initData);
-
-  /* ------------------------------------------------------------------ */
-  /* Kichik yordamchilar                                                */
-  /* ------------------------------------------------------------------ */
-
-  function el(teg, sinf, matn) {
-    const e = document.createElement(teg);
-    if (sinf) e.className = sinf;
-    if (matn !== undefined && matn !== null) e.textContent = matn;
-    return e;
-  }
-
-  function qosh(ota) {
-    for (let i = 1; i < arguments.length; i++) if (arguments[i]) ota.appendChild(arguments[i]);
-    return ota;
-  }
-
-  function tugma(matn, sinf, bosilganda) {
-    const b = el("button", "tugma " + (sinf || ""), matn);
-    b.type = "button";
-    b.addEventListener("click", bosilganda);
-    return b;
-  }
-
-  function kutish(ms) {
-    return new Promise((r) => setTimeout(r, ms));
-  }
-
-  /** Telegram tebranishi — eski mijozlarda yo'q bo'lishi mumkin, shuning uchun hammasi himoyalangan. */
-  function tit(tur) {
-    try {
-      const h = tg && tg.HapticFeedback;
-      if (!h) return;
-      if (tur === "togri") h.notificationOccurred("success");
-      else if (tur === "xato") h.notificationOccurred("error");
-      else if (tur === "tanlov") h.selectionChanged();
-      else h.impactOccurred("light");
-    } catch (_) { /* tebranish bo'lmasa ham ilova ishlayveradi */ }
-  }
-
-  function toast(matn, tur) {
-    const t = el("div", "tost" + (tur === "xato" ? " tost-xato" : ""), matn);
-    TOSTLAR.appendChild(t);
-    setTimeout(() => t.classList.add("ketdi"), 2600);
-    setTimeout(() => t.remove(), 3000);
-  }
-
-  /* ------------------------------------------------------------------ */
-  /* API va umumiy holat                                                */
-  /* ------------------------------------------------------------------ */
-
-  async function api(amal, qism, manzil = API_MANZIL) {
-    let r;
-    try {
-      r = await fetch(manzil, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "X-Init-Data": (tg && tg.initData) || "" },
-        body: JSON.stringify(Object.assign({ amal: amal }, qism || {})),
-      });
-    } catch (_) {
-      throw new Error("Internet yo'q yoki server javob bermadi");
-    }
-    let b = null;
-    try { b = await r.json(); } catch (_) { /* JSON bo'lmasa quyida status bo'yicha xabar beramiz */ }
-    if (!r.ok) throw new Error((b && b.xato) || "Xatolik yuz berdi (" + r.status + ")");
-    return b;
-  }
-
-  /** Oxirgi "holat" javobi: katalog (ranglar) har ekranda kerak, shuning uchun bir marta olib saqlanadi. */
-  let holatKesh = null;
-
-  async function holatOl(yangila) {
-    if (holatKesh && !yangila) return holatKesh;
-    const h = await api("holat");
-    holatKesh = h;
-    window.Personaj.ornat(h.katalog);
-    return h;
-  }
-
-  function variantRangi(katKod, id) {
-    if (!holatKesh) return null;
-    const kat = holatKesh.katalog.find((k) => k.kod === katKod);
-    const v = kat && kat.variantlar.find((x) => x.id === id);
-    return (v && v.rang) || null;
-  }
-
-  /** Xona foni: tepa qorong'i, pastga yorishadi — kechki xona. */
-  function fonUsti(rang) {
-    const S = window.Personaj.soya;
-    return "linear-gradient(180deg," + S(rang, 0.5) + " 0%," + S(rang, 0.15) + " 55%," + rang + " 100%)";
-  }
-
-  function fonRangi(korinish) {
-    return variantRangi("fon", korinish.fon) || "#3b2a6b";
-  }
-
-  function personaj(korinish, sinf, faqatBosh) {
-    const d = el("div", sinf);
-    d.innerHTML = window.Personaj.svg(korinish, faqatBosh ? { bosh: true } : undefined);
-    return d;
-  }
 
   /* ------------------------------------------------------------------ */
   /* Marshrutlash                                                       */
@@ -126,13 +24,6 @@
 
   /** Har yangi ekran oldingisining kechikkan javobini bekor qiladi. */
   let tartib = 0;
-  let tozalagichlar = [];
-
-  function tozala() {
-    const t = tozalagichlar;
-    tozalagichlar = [];
-    for (const f of t) { try { f(); } catch (_) { /* tozalash hech qachon ilovani yiqitmasin */ } }
-  }
 
   function yolniOl() {
     let h = (location.hash || "").replace(/^#/, "");
@@ -145,7 +36,6 @@
     if (q[0] === "test" && Number.isInteger(id)) return { nom: "test", id: id };
     if (q[0] === "bezash") return { nom: "bezash" };
     if (q[0] === "savollarim") return { nom: "savollarim" };
-    if (q[0] === "davra") return { nom: "davra", bolim: q[1] };
     return { nom: "uy" };
   }
 
@@ -154,22 +44,29 @@
     else location.hash = hash;
   }
 
-  /** Orqaga — "tarix"ga emas, ota ekranga: test → uning profili, qolganlari → uy. */
+  /** Uy ekranidagi pastki varaq ochiqmi (Orqa tugmasi uni yig'adi). */
+  let varaqKengaygan = false;
+  let varaqYigish = null;
+
   function orqagaOtish() {
+    if (U.ustkiniYop()) return;
+    if (varaqKengaygan && varaqYigish) return varaqYigish();
     const y = yolniOl();
     if (y.nom === "test") git("#/profil/" + y.id);
     else git("#/");
   }
 
-  function orqaTugmasi(korsat) {
+  U.orqaYangila = function () {
     try {
       if (!tg || !tg.BackButton) return;
-      if (korsat) tg.BackButton.show();
+      const uyda = yolniOl().nom === "uy";
+      if (!uyda || U.stek.length || varaqKengaygan) tg.BackButton.show();
       else tg.BackButton.hide();
     } catch (_) { /* eski versiya */ }
-  }
+  };
 
-  function sahifaOch(nom) {
+  function sahifaOch(nom, ekran) {
+    document.body.dataset.ekran = ekran || "sahifa";
     const s = el("section", "sahifa sahifa-" + nom);
     EKRAN.replaceChildren(s);
     window.scrollTo(0, 0);
@@ -179,7 +76,7 @@
   function sarlavha(nom, tavsif, orqa) {
     const b = el("header", "sarlavha");
     // Telegram'ning o'z "Orqaga" tugmasi bor; brauzerda ochilganda esa o'zimiznikini ko'rsatamiz.
-    if (orqa && !TELEGRAMDA) {
+    if (orqa && !U.TELEGRAMDA) {
       const o = el("button", "orqa-chip", "←");
       o.type = "button";
       o.addEventListener("click", orqagaOtish);
@@ -197,8 +94,15 @@
     for (let i = 0; i < (soni || 3); i++) qosh(s, el("div", "skelet skelet-karta"));
   }
 
+  function skeletUy(s) {
+    s.replaceChildren();
+    const q = el("div", "skelet skelet-sahna");
+    qosh(s, q, el("div", "skelet skelet-varaq"));
+  }
+
   function xatoKarta(s, e, qayta) {
     s.replaceChildren();
+    document.body.dataset.ekran = "sahifa";
     const k = el("div", "karta xato-karta");
     qosh(k, el("div", "xato-emoji", "😵"), el("p", null, e && e.message ? e.message : "Xatolik yuz berdi"));
     if (qayta) qosh(k, tugma("🔄 Qayta urinish", "", qayta));
@@ -206,21 +110,10 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* 1. Uy                                                              */
+  /* Umumiy ko'rinish bo'laklari                                        */
   /* ------------------------------------------------------------------ */
 
-  function keyingiOchilish(katalog, ochilgan) {
-    let eng = null;
-    let oldingi = 0;
-    for (const k of katalog) {
-      for (const v of k.variantlar) {
-        if (!v.qulf) continue;
-        if (v.qulf > ochilgan && (eng === null || v.qulf < eng)) eng = v.qulf;
-        if (v.qulf <= ochilgan && v.qulf > oldingi) oldingi = v.qulf;
-      }
-    }
-    return { eng: eng, oldingi: oldingi };
-  }
+  const boshDoira = V.boshDoira;
 
   function holatChipi(o, men, jami) {
     if (o.id === men.id) return ["Bu sen", "chip chip-sen"];
@@ -231,232 +124,483 @@
     return ["💤 Savollari yo'q", "chip chip-yoq"];
   }
 
-  function menKartasi(h, men) {
-    const k = el("div", "karta men-karta");
-    const chap = personaj(men.korinish, "men-rasm", false);
-    chap.style.background = fonUsti(fonRangi(men.korinish));
-    const ong = el("div", "men-ong");
-    qosh(ong, el("div", "men-ism", men.ism), el("div", "men-daraja", men.daraja));
-
-    const qator = el("div", "tugmalar");
-    qosh(qator, tugma("🎨 Bezash", "kichik", () => git("#/bezash")));
-    const sv = tugma("📝 Savollarim", "kichik ikkilamchi", () => git("#/savollarim"));
-    if (!men.tayyor) qosh(sv, el("span", "nishon", "javob ber!"));
-    qosh(qator, sv);
-    qosh(qator, tugma("🧍 Mening tablom", "kichik ikkilamchi keng", () => git("#/profil/" + men.id)));
-    qosh(ong, qator);
-    return qosh(k, chap, ong);
-  }
-
-  function ochilishQatori(h) {
-    const ochilgan = h.men.ochilgan;
-    const { eng, oldingi } = keyingiOchilish(h.katalog, ochilgan);
-    const k = el("div", "ochilish");
-    if (eng === null) {
-      qosh(k, el("p", null, "🔓 " + ochilgan + " ta test topshirding — hamma narsa ochiq! 🎉"));
-      return k;
-    }
-    qosh(k, el("p", null, "🔓 " + ochilgan + " ta test topshirding — keyingi yangi narsa " + (eng - ochilgan) + " ta testdan keyin"));
-    const iz = el("div", "iz");
-    const to = el("div", "iz-toldi");
-    to.style.width = Math.max(6, Math.round(((ochilgan - oldingi) / (eng - oldingi)) * 100)) + "%";
-    return qosh(k, qosh(iz, to));
-  }
-
   function odamKartasi(o, men, jami) {
     const b = el("button", "odam");
     b.type = "button";
-    const dum = personaj(o.korinish, "dumaloq", true);
-    dum.style.background = fonUsti(fonRangi(o.korinish));
     const [matn, sinf] = holatChipi(o, men, jami);
-    qosh(b, dum, el("div", "odam-ism", o.ism), el("div", sinf, matn));
-    b.addEventListener("click", () => { tit(); git("#/profil/" + o.id); });
+    qosh(b, boshDoira(o.korinish), el("div", "odam-ism", o.ism), el("div", sinf, matn));
+    b.addEventListener("click", () => { tit(); git(o.id === men.id ? "#/" : "#/profil/" + o.id); });
     return b;
+  }
+
+  function odamlarTarmogi(h) {
+    const r = el("div");
+    const xonalar = new Map();
+    for (const o of h.odamlar) {
+      const kalit = o.xona === null || o.xona === undefined ? 9999 : o.xona;
+      if (!xonalar.has(kalit)) xonalar.set(kalit, []);
+      xonalar.get(kalit).push(o);
+    }
+    for (const kalit of Array.from(xonalar.keys()).sort((a, b) => a - b)) {
+      const guruh = el("section", "xona");
+      qosh(guruh, el("h3", "xona-nom", kalit === 9999 ? "🚪 Xonasiz" : "🚪 " + kalit + "-xona"));
+      const tarmoq = el("div", "odamlar");
+      for (const o of xonalar.get(kalit)) qosh(tarmoq, odamKartasi(o, h.men, h.savollarSoni));
+      qosh(r, qosh(guruh, tarmoq));
+    }
+    return r;
+  }
+
+  function tabloRoyxati(tablo, menId) {
+    const k = el("div", "karta");
+    qosh(k, el("h2", "karta-sarlavha", "🏆 Kim tepada?"));
+    if (!tablo.length) {
+      qosh(k, el("p", "bosh-matn", "Hali hech kim topshirmagan. Birinchi bo'l!"));
+      return k;
+    }
+    for (const q of tablo) {
+      const qator = el("button", "tablo-qator" + (q.id === menId ? " men" : ""));
+      qator.type = "button";
+      qosh(qator, el("span", "orin", q.orin === 1 ? "👑" : String(q.orin)), boshDoira(q.korinish, "kichik"), el("span", "tablo-ism", q.ism), el("span", "tablo-ball", q.togri + "/" + q.jami));
+      qator.addEventListener("click", () => { tit(); git("#/profil/" + q.id); });
+      qosh(k, qator);
+    }
+    return k;
+  }
+
+  function ikon(belgi, nom, bosilganda, nishon) {
+    const b = el("button", "ikon");
+    b.type = "button";
+    qosh(b, el("span", "ikon-dumaloq", belgi), el("span", "ikon-nom", nom));
+    if (nishon) qosh(b.firstChild, el("i", "ikon-nishon", String(nishon)));
+    b.addEventListener("click", () => { tit(); bosilganda(); });
+    return b;
+  }
+
+  function kartaChip(belgi, sarlavhaM, matn, bosilganda, qoshimcha, sinf) {
+    const b = el("button", "kar-karta" + (sinf ? " " + sinf : ""));
+    b.type = "button";
+    qosh(b, el("span", "kar-belgi", belgi), el("b", "kar-sarlavha", sarlavhaM), el("span", "kar-matn", matn));
+    if (qoshimcha) qosh(b, qoshimcha);
+    b.addEventListener("click", () => { tit(); bosilganda(b); });
+    return b;
+  }
+
+  function darajaIzi(h) {
+    const men = h.men;
+    const ds = h.darajalar || [];
+    let joriy = ds[0] || { min: 0 };
+    for (const d of ds) if ((men.topshirganlar || 0) >= d.min) joriy = d;
+    const keyingi = ds.find((d) => d.min > (men.topshirganlar || 0));
+    const iz = el("div", "iz"); const to = el("div", "iz-toldi");
+    const f = keyingi ? ((men.topshirganlar || 0) - joriy.min) / (keyingi.min - joriy.min) : 1;
+    to.style.width = Math.max(6, Math.round(f * 100)) + "%";
+    return qosh(iz, to);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Pastki varaq (ikki nuqtada to'xtaydi)                              */
+  /* ------------------------------------------------------------------ */
+
+  let varaqEslab = false;
+
+  /** `quti` — sahna qutisi: varaq uning pastki chetidan boshlanadi. */
+  function pastkiVaraq(host, quti) {
+    const v = el("div", "uy-varaq yopiq");
+    const tut = el("div", "uy-varaq-tutqich");
+    tut.appendChild(el("i"));
+    const ichi = el("div", "uy-varaq-ichi");
+    qosh(v, tut, ichi);
+    host.appendChild(v);
+    let yopiqY = 0, joriyY = 0, surildi = false;
+    let kengaygan = varaqEslab;
+
+    function qoy(y) { joriyY = y; v.style.transform = "translateY(" + y + "px)"; }
+
+    function holatniOrnat(k) {
+      kengaygan = k;
+      varaqEslab = k; varaqKengaygan = k;
+      v.classList.toggle("kengaygan", k);
+      v.classList.toggle("yopiq", !k);
+      qoy(k ? 0 : yopiqY);
+      if (!k) ichi.scrollTop = 0;
+      U.orqaYangila();
+    }
+
+    function olcha() {
+      const H = window.innerHeight;
+      const balandlik = H - 44;
+      v.style.height = balandlik + "px";
+      const peek = Math.max(238, H - quti.getBoundingClientRect().bottom + 28);
+      yopiqY = balandlik - peek;
+      v.classList.toggle("kengaygan", kengaygan);
+      v.classList.toggle("yopiq", !kengaygan);
+      qoy(kengaygan ? 0 : yopiqY);
+    }
+
+    // Surish: yopiq holatda varaqning istalgan joyidan, ochiq holatda faqat tutqichdan
+    // (aks holda ichidagi ro'yxatni aylantirish varaqni yig'ib yuborardi).
+    let boshY = null, boshX = null, y0 = 0, suryapti = false, oxY = 0, oxT = 0, tezlik = 0, pid = null;
+    v.addEventListener("pointerdown", (e) => {
+      if (e.button > 0) return;
+      if (kengaygan && !tut.contains(e.target)) return;
+      boshY = e.clientY; boshX = e.clientX; y0 = joriyY; suryapti = false; pid = e.pointerId;
+      oxY = e.clientY; oxT = performance.now(); tezlik = 0;
+    });
+    v.addEventListener("pointermove", (e) => {
+      if (boshY === null) return;
+      const dy = e.clientY - boshY, dx = e.clientX - boshX;
+      if (!suryapti) {
+        if (Math.abs(dy) < 8 || Math.abs(dy) < Math.abs(dx)) return;
+        suryapti = true;
+        v.classList.add("suriladi");
+        try { v.setPointerCapture(pid); } catch (_) { /* */ }
+      }
+      const now = performance.now();
+      tezlik = (e.clientY - oxY) / Math.max(1, now - oxT);
+      oxY = e.clientY; oxT = now;
+      qoy(Math.max(0, Math.min(yopiqY, y0 + dy)));
+    });
+    const tugat = () => {
+      if (boshY === null) return;
+      boshY = null;
+      if (!suryapti) return;
+      suryapti = false;
+      v.classList.remove("suriladi");
+      holatniOrnat(Math.abs(tezlik) > 0.45 ? tezlik < 0 : joriyY < yopiqY / 2);
+      surildi = true;
+      setTimeout(() => { surildi = false; }, 0);
+    };
+    v.addEventListener("pointerup", tugat);
+    v.addEventListener("pointercancel", tugat);
+    v.addEventListener("click", (e) => { if (surildi) { e.stopPropagation(); e.preventDefault(); } }, true);
+    tut.addEventListener("click", () => holatniOrnat(!kengaygan));
+
+    window.addEventListener("resize", olcha);
+    U.tozalagichlar.push(() => { window.removeEventListener("resize", olcha); varaqKengaygan = false; varaqYigish = null; });
+    varaqYigish = () => holatniOrnat(false);
+    requestAnimationFrame(() => { olcha(); requestAnimationFrame(olcha); });
+    setTimeout(olcha, 400);
+    varaqKengaygan = kengaygan;
+    return { el: v, ichi: ichi, ochish: () => holatniOrnat(true), yigish: () => holatniOrnat(false) };
+  }
+
+  /** Bezash/onboarding varag'i ochilganda personaj varaq ostida qolmasin: sahnani yuqoriga suramiz. */
+  function sahnaniSilj(quti, varaqBalandligi) {
+    const H = window.innerHeight;
+    const r = quti.getBoundingClientRect();
+    const oyoq = (quti.dataset.siljish ? r.top + Number(quti.dataset.siljish) : r.top) + (U.sahna.EGASI.past + 16) / U.sahna.B * r.height;
+    const shu = Math.max(0, Math.round(oyoq - (H - varaqBalandligi) + 6));
+    quti.dataset.siljish = String(shu);
+    quti.style.transform = shu ? "translateY(-" + shu + "px)" : "";
+    quti.classList.add("siljigan");
+  }
+
+  function sahnaniQaytar(quti) {
+    quti.style.transform = "";
+    quti.dataset.siljish = "";
+    quti.classList.remove("siljigan");
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 1. Uy = mening tablom                                              */
+  /* ------------------------------------------------------------------ */
+
+  let kirishKorsatildi = false;
+  try { kirishKorsatildi = sessionStorage.getItem("uydosh_kirish") === "1"; } catch (_) { kirishKorsatildi = false; }
+
+  function kunlikQuti(h) {
+    let bor = null;
+    try { bor = localStorage.getItem("uydosh_quti_kun"); } catch (_) { bor = null; }
+    const bugun = U.bugunKalit();
+    if (bor === bugun) return;
+    try { localStorage.setItem("uydosh_quti_kun", bugun); } catch (_) { /* */ }
+    setTimeout(() => V.qutiOyna(), 500);
+  }
+
+  function uyVaraqIchi(ichi, h, qayta) {
+    const men = h.men;
+    ichi.replaceChildren();
+
+    if (!men.tayyor) {
+      const b = el("button", "ogohlik-chip", "📝 Savollaringga javob ber — shunda uydoshlaring o'ynay oladi");
+      b.type = "button";
+      b.addEventListener("click", () => git("#/savollarim"));
+      qosh(ichi, b);
+    }
+    qosh(ichi, tugma("📤 Uydoshlarni chaqirish", "katta chaqirish", () => V.chaqirish()));
+
+    const qator = el("div", "ikon-qator");
+    qosh(qator,
+      ikon("📸", "Story", () => V.tabloStory()),
+      ikon("📢", "Guruhga", () => V.guruhgaJoyla()),
+      ikon("🎁", "Tabriknoma", () => V.tabriknoma()),
+      ikon("💌", "Maktublar", () => V.maktublar(0), (h.quti && h.quti.soni) || 0),
+      ikon("🗳", "Ovoz", () => V.kimKoproq()),
+      ikon("🎭", "Mafiya", () => V.mafiya()));
+    qosh(ichi, qator);
+
+    // Karusel
+    const kar = el("div", "karusel");
+    const yy = h.yilYakuni || {};
+    const yilT = U.vaqtOl(yy.ochilish, new Date("2026-12-28T00:00:00+05:00").getTime());
+    const kunQ = Math.max(0, Math.ceil((yilT - Date.now()) / 864e5));
+    qosh(kar, kartaChip("🗓", "Uydoshlar 2026", yy.ochiq ? "Yiling qanday o'tdi? Ochish ▶️" : "Yiling qanday o'tdi? 🔒 " + U.sanaMatni(yilT) + "da · " + kunQ + " kun", () => V.yilYakuni(), null, yy.ochiq ? "yorqin" : "yil"));
+    qosh(kar, kartaChip("🏅", "Daraja", men.daraja + (men.keyingiDaraja ? " — yana " + men.keyingiDaraja + " uydosh" : " — eng yuqori!"), () => V.yutuqlarVaraq(men.yutuqlar), darajaIzi(h)));
+    const mening = (h.xonalar || []).slice().sort((a, b) => (b.jami || 0) - (a.jami || 0)).findIndex((x) => x.raqam === men.xona);
+    qosh(kar, kartaChip("🚪", "Xonalar bellashuvi", mening >= 0 ? men.xona + "-xona: " + (mening + 1) + "-o'rin" : "Xonangga chiroq yoq 💡", () => V.bellashuv()));
+    qosh(kar, kartaChip("🗳", "Kim ko'proq?", "Uyning eng-engini tanla. Ovoz sir 🤫", () => V.kimKoproq()));
+    const mafKarta = kartaChip("🎭", "Mafiya kechasi", "Bugun kechga yig'ish", () => V.mafiya());
+    qosh(kar, mafKarta);
+    V.mafiyaHolati().then((m) => { if (m && mafKarta.isConnected) mafKarta.querySelector(".kar-matn").textContent = "Bugun " + m.vaqt + " · " + m.soni + " kishi"; });
+    const yut = (men.yutuqlar || []);
+    if (yut.length) qosh(kar, kartaChip("🏆", "Yutuqlar", yut.filter((y) => y.olindi).length + "/" + yut.length + " ta olingan", () => V.yutuqlarVaraq(yut)));
+    if (h.guruhBor !== false) {
+      qosh(kar, kartaChip("🎅", "Guruhda o'ynash", "Guruhga o'yin tashla", async () => {
+        try { await U.api("guruhOyini"); tit("togri"); toast("Guruhga o'yin tashlandi!"); } catch (e) { toast(e.message, "xato"); }
+      }));
+    }
+    qosh(kar, kartaChip("📝", "Savollarim", "Javoblaringni o'zgartir", () => git("#/savollarim")));
+    qosh(ichi, kar);
+
+    if (yut.length) {
+      qosh(ichi, el("h3", "bolim-sarlavha", "🏅 Yutuqlarim"), V.yutuqJavoni(yut));
+    }
+    qosh(ichi, tabloRoyxati(h.tablom || [], men.id));
+    qosh(ichi, el("h3", "bolim-sarlavha", "🎯 Uydoshlar"), odamlarTarmogi(h));
+
+    const past = el("div", "varaq-past");
+    qosh(past,
+      (() => { const b = el("button", "havola", "📸 Story"); b.type = "button"; b.addEventListener("click", () => V.tabloStory()); return b; })(),
+      el("span", null, "·"),
+      (() => { const b = el("button", "havola", "🔗 Havolani nusxalash"); b.type = "button"; b.addEventListener("click", () => U.havolaNusxa()); return b; })());
+    qosh(ichi, past);
   }
 
   function uyChiz(s, h) {
     s.replaceChildren();
-    const men = h.odamlar.find((o) => o.id === h.men.id);
-    qosh(s, sarlavha("🏠 Bizning uy", "Uydoshlaring seni qanchalik taniydi?"));
-    if (men) qosh(s, menKartasi(h, men));
-    qosh(s, tugma("🎲 Davra · Savol, Mafiya, yutuqlar", "ikkilamchi davra-kirish", () => git("#/davra")));
-    qosh(s, ochilishQatori(h));
+    document.body.dataset.ekran = "uy";
+    const quti = el("div", "uy-sahna-quti");
+    const sahna = U.sahna.yasa({
+      odam: h.men, tablo: h.tablom || [], menmi: true,
+      boshBosildi: (id) => git("#/profil/" + id),
+      bosJoyBosildi: () => V.chaqirish(),
+      tugmalar: {
+        ovoz: true,
+        bezash: () => bezashOchish(),
+        xonaTuri: () => U.bezash.xonaTuriOch({ h: h, sahna: sahna, saqlandi: (k) => { h.men.korinish = k; } }),
+        quti: { son: (h.quti && h.quti.soni) || 0, bosildi: () => V.qutiOyna() },
+      },
+    });
+    qosh(quti, sahna.el);
+    qosh(s, quti);
+    const vq = pastkiVaraq(s, quti);
+    uyVaraqIchi(vq.ichi, h);
 
-    const xonalar = new Map();
-    for (const o of h.odamlar) {
-      const kalit = o.xona === null ? 9999 : o.xona;
-      if (!xonalar.has(kalit)) xonalar.set(kalit, []);
-      xonalar.get(kalit).push(o);
+    let ochiq = false;
+    function bezashOchish() {
+      if (ochiq) return;
+      ochiq = true;
+      const H = window.innerHeight;
+      U.bezash.och({
+        h: h, sahna: sahna,
+        onOchildi: (q) => {
+          const bal = Math.round(H * 0.5);
+          q.el.style.height = bal + "px";
+          s.classList.add("bezash-ochiq");
+          sahnaniSilj(quti, bal);
+        },
+        onYopildi: () => { ochiq = false; s.classList.remove("bezash-ochiq"); sahnaniQaytar(quti); },
+        saqlandi: (k) => {
+          h.men.korinish = k;
+          const me = h.odamlar.find((o) => o.id === h.men.id);
+          if (me) me.korinish = k;
+        },
+      });
     }
-    const kalitlar = Array.from(xonalar.keys()).sort((a, b) => a - b);
-    for (const kalit of kalitlar) {
-      const guruh = el("section", "xona");
-      qosh(guruh, el("h2", "xona-nom", kalit === 9999 ? "🚪 Xonasiz" : "🚪 " + kalit + "-xona"));
-      const tarmoq = el("div", "odamlar");
-      for (const o of xonalar.get(kalit)) qosh(tarmoq, odamKartasi(o, h.men, h.savollarSoni));
-      qosh(s, qosh(guruh, tarmoq));
-    }
+    U.amallar.bezash = bezashOchish;
+    U.amallar.varaq = vq;
+    U.amallar.sahna = sahna;
   }
 
   async function uyEkrani() {
     const t = ++tartib;
-    tozala();
-    orqaTugmasi(false);
-    const s = sahifaOch("uy");
-    const oldingi = holatKesh ? JSON.stringify(holatKesh) : null;
-    if (holatKesh) uyChiz(s, holatKesh);
-    else skelet(s, 4);
+    U.tozala();
+    U.orqaYangila();
+    const s = sahifaOch("uy", "uy");
+    const oldingi = U.holat ? JSON.stringify(U.holat) : null;
+    if (U.holat) uyChiz(s, U.holat);
+    else skeletUy(s);
+    let h;
     try {
-      const h = await holatOl(true);
-      if (t !== tartib) return;
-      // Kesh bilan bir xil bo'lsa qayta chizmaymiz — odam tugma bosayotgan bo'lishi mumkin.
-      if (JSON.stringify(h) !== oldingi) uyChiz(s, h);
+      h = await U.holatOl(true);
     } catch (e) {
       if (t !== tartib) return;
-      if (!oldingi) xatoKarta(s, e, uyEkrani);
-      else toast(e.message, "xato");
+      if (!oldingi) return xatoKarta(s, e, uyEkrani);
+      return toast(e.message, "xato");
     }
+    if (t !== tartib) return;
+    const yangi = JSON.stringify(h) !== oldingi;
+
+    if (!h.men.tayyor && !kirishKorsatildi) {
+      // Birinchi marta: kirish ekrani, keyin onboarding.
+      uyChiz(s, h);
+      await kirishniOtkaz(h);
+      if (t !== tartib) return;
+      return boshlashEkrani(s, h);
+    }
+    if (!h.men.tayyor && !onboardingdanOtgan()) return boshlashEkrani(s, h);
+
+    // Kesh bilan bir xil bo'lsa qayta chizmaymiz — odam tugma bosayotgan bo'lishi mumkin.
+    if (yangi || !oldingi) uyChiz(s, h);
+    if (!kirishKorsatildi) {
+      await kirishniOtkaz(h);
+      if (t !== tartib) return;
+    }
+    V.yangiYutuqlarniKorsat(h.men.yutuqlar);
+    if (!sessiyaQutisi) { sessiyaQutisi = true; kunlikQuti(h); }
+    if (yolniOl().nom === "bezash" && U.amallar.bezash) U.amallar.bezash();
+  }
+
+  let sessiyaQutisi = false;
+
+  async function kirishniOtkaz(h) {
+    kirishKorsatildi = true;
+    try { sessionStorage.setItem("uydosh_kirish", "1"); } catch (_) { /* */ }
+    if (U.holat !== h) U.holat = h;
+    await V.kirish();
+  }
+
+  function onboardingdanOtgan() {
+    try { return sessionStorage.getItem("uydosh_otkaz") === "1"; } catch (_) { return false; }
   }
 
   /* ------------------------------------------------------------------ */
-  /* 2. Profil — "sahna"                                                */
+  /* 2. Onboarding: qiyofa → savollar → tayyor                          */
   /* ------------------------------------------------------------------ */
 
-  // Hamma o'lcham 400x450 "birlik"da; CSS foizga o'giradi, shuning uchun
-  // sahna istalgan kenglikda (360–430) bir xil ko'rinadi, JS o'lchamsiz.
-  const SAHNA_E = 400;
-  const SAHNA_B = 450;
+  async function boshlashEkrani(s, h) {
+    const t = ++tartib;
+    U.tozala();
+    s.replaceChildren();
+    document.body.dataset.ekran = "uy";
+    const quti = el("div", "uy-sahna-quti");
+    const sahna = U.sahna.yasa({ odam: h.men, tablo: [], menmi: false, bosJoylar: false, tugmalar: { ovoz: true, zoom: false } });
+    qosh(quti, sahna.el);
+    qosh(s, quti);
+    const tanlov = U.bezash.tanlovOl(h.katalog, h.men.korinish);
+    sahna.korinishniOrnat(tanlov);
+    const H = window.innerHeight;
+    const q = U.varaq({ sinf: "varaq-boshlash", fonsiz: true, yopilmaydi: true, sarlavha: "" });
+    const bal = Math.round(H * 0.52);
+    q.el.style.height = bal + "px";
+    requestAnimationFrame(() => sahnaniSilj(quti, bal));
 
-  // Tablo o'rinlari (1-o'rin eng kattasi, markazda tepada), keyin ikki yonga arc.
-  const SLOTLAR = [
-    { x: 200, y: 100, o: 76 },
-    { x: 62, y: 108, o: 58 }, { x: 338, y: 108, o: 58 },
-    { x: 124, y: 162, o: 50 }, { x: 276, y: 162, o: 50 },
-    { x: 28, y: 196, o: 50 }, { x: 372, y: 196, o: 50 },
-    { x: 92, y: 250, o: 50 }, { x: 308, y: 250, o: 50 },
-    { x: 40, y: 306, o: 50 },
-  ];
+    const qadamQator = el("div", "qadam-qator");
+    function qadamBelgi(n) {
+      qadamQator.replaceChildren();
+      for (let i = 1; i <= 3; i++) qosh(qadamQator, el("i", i < n ? "toldi" : i === n ? "joriy" : ""));
+    }
+    q.bosh.insertBefore(qadamQator, q.bosh.firstChild);
 
-  // To'rt tayanch nuqta (x, y): 0, 133, 267, 400; o'rtalari osilib turadi.
-  const TAYANCH = [[0, 8], [133, 14], [267, 14], [400, 8]];
-  const OSILISH = 44; // bukilish nuqtasining tayanchdan pastga siljishi
-  const LAMPA_RANGI = ["#ffd166", "#ff8a3d", "#ff5a6e", "#7be0ad", "#6ec1ff"];
+    // 1-qadam
+    function qadam1() {
+      qadamBelgi(1);
+      q.sarlavhaOrnat("1/3 · Qiyofangni tanla");
+      q.tana.replaceChildren();
+      const ctx = {
+        tanlov: tanlov, ochilgan: h.men.ochilgan, topshirganlar: h.men.topshirganlar || 0,
+        ozgardi: (kod) => { sahna.korinishniOrnat(tanlov); for (const b of bolimlar) b.yangila(kod); },
+      };
+      const kalitlar = ["soch", "kiyim", "xona"];
+      let tanlangan = kalitlar.map((k) => h.katalog.find((c) => c.kod === k)).filter(Boolean);
+      if (tanlangan.length < 3) tanlangan = h.katalog.slice(0, 3);
+      const bolimlar = tanlangan.map((kat) => U.bezash.bolimYasa(ctx, kat));
+      const tasodif = tugma("🎲 Tasodifiy", "kichik ikkilamchi", () => {
+        U.bezash.tasodifiyQil(h.katalog, tanlov, h.men.ochilgan, h.men.topshirganlar || 0);
+        tit("tanlov"); sahna.korinishniOrnat(tanlov); for (const b of bolimlar) b.yangila("");
+      });
+      qosh(q.tana, tasodif);
+      for (const b of bolimlar) qosh(q.tana, b.el);
+      const keyingi = tugma("Davom etish →", "katta", async () => {
+        keyingi.disabled = true;
+        try {
+          await U.api("korinish", { korinish: tanlov });
+          h.men.korinish = Object.assign({}, tanlov);
+          qadam2();
+        } catch (e) { toast(e.message, "xato"); keyingi.disabled = false; }
+      });
+      qosh(q.tana, keyingi);
+    }
 
-  /** Girlanda yo'lining x dagi y'si (kvadrat egri chiziq, nazorat nuqtasi o'rtada — x chiziqli). */
-  function girlandaY(x) {
-    for (let i = 0; i < 3; i++) {
-      const a = TAYANCH[i], b = TAYANCH[i + 1];
-      if (x <= b[0] || i === 2) {
-        const t = Math.min(1, Math.max(0, (x - a[0]) / (b[0] - a[0])));
-        const cy = (a[1] + b[1]) / 2 + OSILISH * 2;
-        return (1 - t) * (1 - t) * a[1] + 2 * (1 - t) * t * cy + t * t * b[1];
+    // 2-qadam
+    async function qadam2() {
+      qadamBelgi(2);
+      q.sarlavhaOrnat("2/3 · O'zing haqingda");
+      q.tana.replaceChildren(el("div", "skelet skelet-karta"));
+      let d;
+      try { d = await U.api("savollarim"); } catch (e) { return q.tana.replaceChildren(el("p", "bosh-matn", e.message)); }
+      if (t !== tartib) return;
+      const javoblar = Object.assign({}, d.javoblar);
+      let i = Math.max(0, d.savollar.findIndex((x) => !Number.isInteger(javoblar[x.kod])));
+      if (i < 0) i = 0;
+      function savol() {
+        const x = d.savollar[i];
+        q.tana.replaceChildren();
+        const iz = el("div", "iz"); const to = el("div", "iz-toldi");
+        to.style.width = Math.round((i / d.savollar.length) * 100) + "%";
+        qosh(q.tana, el("div", "savol-raqam", (i + 1) + "/" + d.savollar.length), qosh(iz, to), el("h2", "savol-matn bz-savol", x.matn));
+        const chiplar = el("div", "chiplar");
+        x.variantlar.forEach((v, j) => {
+          const b = el("button", "chip-variant" + (javoblar[x.kod] === j ? " tanlangan" : ""), v);
+          b.type = "button";
+          b.addEventListener("click", async () => {
+            javoblar[x.kod] = j; tit("tanlov");
+            if (i + 1 < d.savollar.length) { i++; return savol(); }
+            b.disabled = true;
+            try {
+              await U.api("javoblarim", { javoblar: javoblar });
+              U.holatniEskirt();
+              qadam3();
+            } catch (e) { toast(e.message, "xato"); b.disabled = false; }
+          });
+          qosh(chiplar, b);
+        });
+        qosh(q.tana, chiplar);
+        if (i > 0) qosh(q.tana, el("button", "havola orqaga", "← Oldingisi")).lastChild.addEventListener("click", () => { i--; savol(); });
       }
+      savol();
     }
-    return 10;
-  }
 
-  function girlandaSVG() {
-    let yol = "M" + TAYANCH[0][0] + " " + TAYANCH[0][1];
-    for (let i = 0; i < 3; i++) {
-      const a = TAYANCH[i], b = TAYANCH[i + 1];
-      yol += " Q" + (a[0] + b[0]) / 2 + " " + ((a[1] + b[1]) / 2 + OSILISH * 2) + " " + b[0] + " " + b[1];
+    // 3-qadam
+    function qadam3() {
+      qadamBelgi(4);
+      q.sarlavhaOrnat("3/3 · Tayyor!");
+      q.tana.replaceChildren();
+      U.konfetti(); U.ovozChal("g'alaba");
+      qosh(q.tana, el("h2", "tayyor-sarlavha", "🎉 Tabloing tayyor!"), el("p", "varaq-izoh", "Endi uydoshlaringni chaqir — ular sening haqingdagi savollarga javob berib tabloingga osiladi"));
+      const tt = el("div", "tugmalar ustun");
+      qosh(tt, tugma("📤 Uydoshlarni chaqirish", "katta", () => { U.holat = h; V.chaqirish(); }),
+        tugma("📸 Storyga qo'yish", "ikkilamchi", () => { U.holat = h; V.tabloStory(); }),
+        tugma("Tablomga o'tish →", "ikkilamchi", () => { q.yop(); U.holatniEskirt(); sessiyaQutisi = false; sahnaniQaytar(quti); uyEkrani(); }));
+      qosh(q.tana, tt);
     }
-    let g = "<defs>";
-    LAMPA_RANGI.forEach((r, i) => {
-      g += '<radialGradient id="lg' + i + '"><stop offset="0" stop-color="' + r + '" stop-opacity=".95"/><stop offset=".45" stop-color="' + r + '" stop-opacity=".35"/><stop offset="1" stop-color="' + r + '" stop-opacity="0"/></radialGradient>';
+
+    qadam1();
+    U.amallar.boshlash = { qadam1: qadam1, qadam2: qadam2, qadam3: qadam3 };
+    // Chiqib ketib bo'lmasin: keyinroq javob berishni xohlasa — havola.
+    const o = el("button", "havola orqaga", "Keyinroq to'ldiraman");
+    o.type = "button";
+    o.addEventListener("click", () => {
+      try { sessionStorage.setItem("uydosh_otkaz", "1"); } catch (_) { /* */ }
+      q.yop(); sahnaniQaytar(quti); uyEkrani();
     });
-    g += "</defs>";
-    g += '<path d="' + yol + '" fill="none" stroke="#7a5a96" stroke-width="2.4" stroke-linecap="round"/>';
-    let n = 0;
-    for (let i = 0; i < 3; i++) {
-      for (const t of [0.14, 0.38, 0.62, 0.86]) {
-        const x = TAYANCH[i][0] + t * (TAYANCH[i + 1][0] - TAYANCH[i][0]);
-        const y = girlandaY(x);
-        const r = n % LAMPA_RANGI.length;
-        const kech = ((n * 0.37) % 2).toFixed(2);
-        g += '<g class="lampa" style="animation-delay:-' + kech + 's">' +
-          '<circle class="lampa-nur" cx="' + x.toFixed(1) + '" cy="' + (y + 5).toFixed(1) + '" r="15" fill="url(#lg' + r + ')"/>' +
-          '<rect x="' + (x - 2).toFixed(1) + '" y="' + (y - 1).toFixed(1) + '" width="4" height="5" rx="1" fill="#150b22"/>' +
-          '<ellipse cx="' + x.toFixed(1) + '" cy="' + (y + 8).toFixed(1) + '" rx="4.2" ry="5.4" fill="' + LAMPA_RANGI[r] + '"/>' +
-          '<ellipse cx="' + (x - 1.4).toFixed(1) + '" cy="' + (y + 6).toFixed(1) + '" rx="1.2" ry="1.8" fill="#fff" opacity=".7"/></g>';
-        n++;
-      }
-    }
-    return '<svg class="girlanda" viewBox="0 0 ' + SAHNA_E + " " + SAHNA_B + '" preserveAspectRatio="none" aria-hidden="true">' + g + "</svg>";
+    q.el.appendChild(o);
   }
 
-  function foiz(v, jami) {
-    return (v / jami * 100).toFixed(3) + "%";
-  }
-
-  function osmaBosh(qator, slot, i) {
-    const b = el("button", "osma" + (i === 0 ? " birinchi" : ""));
-    b.type = "button";
-    b.style.left = foiz(slot.x - slot.o / 2, SAHNA_E);
-    b.style.top = foiz(slot.y - slot.o / 2, SAHNA_B);
-    b.style.width = foiz(slot.o, SAHNA_E);
-    b.style.animationDelay = "-" + ((i * 0.83) % 3).toFixed(2) + "s";
-    const doira = personaj(qator.korinish, "osma-doira", true);
-    qosh(b, doira, el("span", "osma-ball", qator.togri + "/" + qator.jami));
-    if (i === 0) qosh(b, el("span", "toj", "👑"));
-    b.addEventListener("click", () => { tit(); git("#/profil/" + qator.id); });
-    return b;
-  }
-
-  function sahnaYasa(odam, tablo, menmi) {
-    const sahna = el("div", "sahna");
-    const rang = fonRangi(odam.korinish);
-    sahna.style.background = fonUsti(rang);
-
-    // Yulduzchalar: odam id'siga bog'liq, shuning uchun har xonaning o'z osmoni.
-    let urug = odam.id * 9301 + 49297;
-    const tasodif = () => { urug = (urug * 9301 + 49297) % 233280; return urug / 233280; };
-    for (let i = 0; i < 16; i++) {
-      const y = el("i", "yulduz");
-      y.style.left = (tasodif() * 96 + 2).toFixed(1) + "%";
-      y.style.top = (tasodif() * 70 + 12).toFixed(1) + "%";
-      y.style.animationDelay = "-" + (tasodif() * 4).toFixed(2) + "s";
-      qosh(sahna, y);
-    }
-    qosh(sahna, el("div", "pol"));
-
-    const qoplangan = tablo.slice(0, SLOTLAR.length);
-    // Iplar: osmalardan ORQADA (alohida qatlam), shuning uchun boshqa bosh ostidan o'tsa ham xunuk bo'lmaydi.
-    let iplar = "";
-    SLOTLAR.forEach((slot, i) => {
-      if (i >= Math.max(qoplangan.length, 3)) return;
-      iplar += '<line x1="' + slot.x + '" y1="' + girlandaY(slot.x).toFixed(1) + '" x2="' + slot.x + '" y2="' + (slot.y - slot.o / 2 + 4) + '" stroke="#f3dcb4" stroke-opacity=".75" stroke-width="1.8"/>';
-    });
-    const ip = el("div", "iplar");
-    ip.innerHTML = '<svg viewBox="0 0 ' + SAHNA_E + " " + SAHNA_B + '" preserveAspectRatio="none" aria-hidden="true">' + iplar + "</svg>";
-    qosh(sahna, ip);
-
-    const gir = el("div", "girlanda-qatlam");
-    gir.innerHTML = girlandaSVG();
-    qosh(sahna, gir);
-
-    // Bo'sh o'rinlar: hozircha hech kim topshirmagan joyda "?" — sahna bo'm-bo'sh ko'rinmasin.
-    for (let i = qoplangan.length; i < 3; i++) {
-      const slot = SLOTLAR[i];
-      const sh = el("div", "osma osma-bosh", "?");
-      sh.style.left = foiz(slot.x - slot.o / 2, SAHNA_E);
-      sh.style.top = foiz(slot.y - slot.o / 2, SAHNA_B);
-      sh.style.width = foiz(slot.o, SAHNA_E);
-      sh.style.animationDelay = "-" + (i * 1.1).toFixed(2) + "s";
-      qosh(sahna, sh);
-    }
-    qoplangan.forEach((q, i) => qosh(sahna, osmaBosh(q, SLOTLAR[i], i)));
-
-    const egasi = personaj(odam.korinish, "egasi", false);
-    qosh(sahna, el("div", "egasi-soya"), egasi);
-
-    const taxta = el("div", "taxta");
-    const nom = el("div", "taxta-nom", odam.ism + "ning xonasi" + (odam.xona ? " · " + odam.xona + "-xona" : ""));
-    qosh(taxta, nom, el("div", "taxta-daraja", odam.daraja));
-    qosh(sahna, taxta);
-    if (menmi) sahna.classList.add("sahna-men");
-    return sahna;
-  }
+  /* ------------------------------------------------------------------ */
+  /* 3. Boshqa uydoshning profili                                       */
+  /* ------------------------------------------------------------------ */
 
   function javoblarRoyxati(m) {
     const quti = el("div", "javoblar");
@@ -472,20 +616,9 @@
     return quti;
   }
 
-  function harakatlar(p, h) {
-    const { odam, menmi, mening } = p;
-    const k = el("div", "karta harakat-karta");
-
-    if (menmi) {
-      qosh(k, el("p", "harakat-matn", "Bu — sening xonang. Uydoshlaring shu yerda seni qanchalik taniganini ko'radi."));
-      const q = el("div", "tugmalar");
-      qosh(q, tugma("🎨 Bezash", "", () => git("#/bezash")));
-      qosh(q, tugma("📝 Savollarim", "ikkilamchi", () => git("#/savollarim")));
-      qosh(k, q);
-      if (!odam.tayyor) qosh(k, el("div", "ogohlik", "Savollaringga javob bermaguningcha hech kim o'ynay olmaydi"));
-      return k;
-    }
-
+  function harakatKartasi(p, h) {
+    const { odam, mening } = p;
+    const k = el("div", "harakat");
     if (mening && mening.tugadi) {
       const sen = el("div", "sen-natija");
       qosh(sen, el("span", "sen-yozuv", "Sen:"), el("span", "sen-son", mening.togri + "/" + mening.jami));
@@ -499,19 +632,17 @@
       });
       return qosh(k, t, quti);
     }
-
     if (odam.tayyor) {
       const davom = Boolean(mening);
       qosh(k, tugma(davom ? "▶️ Davom etish" : "🎯 " + odam.ism + " haqida test", "katta", () => git("#/test/" + odam.id)));
       qosh(k, el("p", "kichik-matn", davom ? "Boshlagan joyingdan davom etasan." : odam.ism + " haqidagi " + h.savollarSoni + " ta savolga javob ber — qanchalik taniysan?"));
       return k;
     }
-
     qosh(k, el("p", "harakat-matn", "💤 " + odam.ism + " hali savollarga javob bermagan"));
     const t = tugma("👉 Unga eslat", "", async () => {
       t.disabled = true;
       try {
-        const r = await api("turtki", { id: odam.id });
+        const r = await U.api("turtki", { id: odam.id });
         tit("togri");
         if (r.kerakEmas) toast("U allaqachon javob bergan 🎉");
         else if (r.yaqindaEslatilgan) toast("Yaqinda eslatilgan — birozdan keyin qayta urin ⏳");
@@ -525,195 +656,73 @@
     return qosh(k, t);
   }
 
-  function tabloRoyxati(p, h) {
-    const k = el("div", "karta");
-    qosh(k, el("h2", "karta-sarlavha", "🏆 Kim tepada?"));
-    if (!p.tablo.length) {
-      qosh(k, el("p", "bosh-matn", "Hali hech kim topshirmagan. Birinchi bo'l!"));
-      return k;
-    }
-    for (const q of p.tablo) {
-      const qator = el("button", "tablo-qator" + (q.id === h.men.id ? " men" : ""));
-      qator.type = "button";
-      const dum = personaj(q.korinish, "dumaloq kichik", true);
-      dum.style.background = fonUsti(fonRangi(q.korinish));
-      qosh(qator, el("span", "orin", q.orin === 1 ? "👑" : String(q.orin)), dum, el("span", "tablo-ism", q.ism), el("span", "tablo-ball", q.togri + "/" + q.jami));
-      qator.addEventListener("click", () => { tit(); git("#/profil/" + q.id); });
-      qosh(k, qator);
-    }
-    return k;
-  }
-
-  function darajaQatori(odam) {
-    const t = odam.keyingiDaraja
-      ? odam.daraja + " — keyingi darajaga yana " + odam.keyingiDaraja + " kishi"
-      : odam.daraja + " — eng yuqori daraja!";
-    return el("div", "daraja-qator", t);
-  }
-
   async function profilEkrani(id) {
     const t = ++tartib;
-    tozala();
-    orqaTugmasi(true);
-    const s = sahifaOch("profil");
-    skelet(s, 2);
+    U.tozala();
+    U.orqaYangila();
+    const s = sahifaOch("profil", "uy");
+    skeletUy(s);
     let h, p;
     try {
-      [h, p] = await Promise.all([holatOl(), api("profil", { id: id })]);
+      [h, p] = await Promise.all([U.holatOl(), U.api("profil", { id: id })]);
     } catch (e) {
       if (t !== tartib) return;
       return xatoKarta(s, e, () => profilEkrani(id));
     }
     if (t !== tartib) return;
+    if (p.menmi) return git("#/", true);
     s.replaceChildren();
-    qosh(s, sarlavha("🧍 Tablo", null, true));
-    qosh(s, sahnaYasa(p.odam, p.tablo, p.menmi));
-    qosh(s, darajaQatori(p.odam));
-    qosh(s, harakatlar(p, h));
-    qosh(s, tabloRoyxati(p, h));
+    document.body.dataset.ekran = "uy";
+    const odam = p.odam;
+    const quti = el("div", "uy-sahna-quti");
+    const sahna = U.sahna.yasa({
+      odam: odam, tablo: p.tablo, menmi: false,
+      boshBosildi: (x) => git(x === h.men.id ? "#/" : "#/profil/" + x),
+      tugmalar: { ovoz: true, uy: () => git("#/") },
+    });
+    qosh(quti, sahna.el);
+    qosh(s, quti);
+    const vq = pastkiVaraq(s, quti);
+    const ichi = vq.ichi;
+
+    qosh(ichi, harakatKartasi(p, h));
+    const qator = el("div", "ikon-qator ikon-qator4");
+    qosh(qator,
+      ikon("💌", "Tilak osish", () => V.tilakOsish(odam, () => { /* tilak osildi */ })),
+      ikon("✍️", "Maktub", () => V.maktubYoz(odam)),
+      ikon("🎁", "Tabriknoma", () => V.tabriknoma(odam)),
+      ikon("🏡", "Mening xonam", () => git("#/")));
+    qosh(ichi, qator);
+    if (odam.daraja) qosh(ichi, el("div", "daraja-qator", odam.daraja + (odam.keyingiDaraja ? " — keyingi darajaga yana " + odam.keyingiDaraja + " kishi" : " — eng yuqori daraja!")));
+    if ((odam.yutuqlar || []).length) qosh(ichi, el("h3", "bolim-sarlavha", "🏅 Yutuqlar"), V.yutuqJavoni(odam.yutuqlar));
+    qosh(ichi, tabloRoyxati(p.tablo, h.men.id));
+    U.amallar.varaq = vq;
   }
 
   /* ------------------------------------------------------------------ */
-  /* Tovush va konfetti                                                 */
+  /* 4. Test                                                            */
   /* ------------------------------------------------------------------ */
 
-  let audio = null;
-
-  function ovozYoqilgan() {
-    try { return localStorage.getItem("uydosh_ovoz") !== "0"; } catch (_) { return true; }
-  }
-
-  function ovozniOrnat(yoq) {
-    try { localStorage.setItem("uydosh_ovoz", yoq ? "1" : "0"); } catch (_) { /* xotira yopiq — shunchaki saqlanmaydi */ }
-  }
-
-  function ton(f0, f1, boshlanish, uzunlik, tur, hajm) {
-    const t0 = audio.currentTime + boshlanish;
-    const o = audio.createOscillator();
-    const g = audio.createGain();
-    const f = audio.createBiquadFilter();
-    f.type = "lowpass";
-    f.frequency.value = tur === "sawtooth" ? 1100 : 4000;
-    o.type = tur;
-    o.frequency.setValueAtTime(f0, t0);
-    if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t0 + uzunlik);
-    g.gain.setValueAtTime(0.0001, t0);
-    g.gain.exponentialRampToValueAtTime(hajm, t0 + 0.02);
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + uzunlik);
-    o.connect(f); f.connect(g); g.connect(audio.destination);
-    o.start(t0);
-    o.stop(t0 + uzunlik + 0.05);
-  }
-
-  function ovozChal(tur) {
-    if (!ovozYoqilgan()) return;
-    try {
-      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
-      if (audio.state === "suspended") audio.resume();
-      if (tur === "togri") {
-        ton(523, 523, 0, 0.14, "triangle", 0.25);
-        ton(784, 784, 0.11, 0.3, "triangle", 0.25);
-      } else if (tur === "xato") {
-        // "Vah-vah-vaaah": pasayuvchi ikki nota.
-        ton(311, 277, 0, 0.26, "sawtooth", 0.16);
-        ton(262, 196, 0.28, 0.5, "sawtooth", 0.16);
-      } else if (tur === "g'alaba") {
-        ton(523, 523, 0, 0.12, "triangle", 0.22);
-        ton(659, 659, 0.12, 0.12, "triangle", 0.22);
-        ton(784, 784, 0.24, 0.12, "triangle", 0.22);
-        ton(1047, 1047, 0.36, 0.45, "triangle", 0.22);
-      }
-    } catch (_) { /* ovoz bo'lmasa ham o'yin davom etadi */ }
-  }
-
-  function konfetti() {
-    const c = el("canvas", "konfetti");
-    const dpr = window.devicePixelRatio || 1;
-    const E = window.innerWidth, B = window.innerHeight;
-    c.width = E * dpr; c.height = B * dpr;
-    document.body.appendChild(c);
-    const x = c.getContext("2d");
-    x.scale(dpr, dpr);
-    const ranglar = ["#ffd166", "#ff8a3d", "#ff5a6e", "#2ecc71", "#6ec1ff", "#c78bff", "#fff7ec"];
-    const zarralar = [];
-    for (let i = 0; i < 150; i++) {
-      zarralar.push({
-        x: E / 2 + (Math.random() - 0.5) * 60,
-        y: B * 0.35,
-        vx: (Math.random() - 0.5) * 13,
-        vy: -Math.random() * 13 - 3,
-        o: Math.random() * 6 + 5,
-        r: ranglar[i % ranglar.length],
-        a: Math.random() * 6.28,
-        va: (Math.random() - 0.5) * 0.4,
-      });
-    }
-    const boshi = performance.now();
-    let kadr = 0;
-    function chiz(now) {
-      const dt = now - boshi;
-      x.clearRect(0, 0, E, B);
-      for (const z of zarralar) {
-        z.vy += 0.28; z.vx *= 0.992; z.x += z.vx; z.y += z.vy; z.a += z.va;
-        x.save();
-        x.translate(z.x, z.y); x.rotate(z.a);
-        x.globalAlpha = Math.max(0, Math.min(1, (4200 - dt) / 1200));
-        x.fillStyle = z.r;
-        x.fillRect(-z.o / 2, -z.o / 4, z.o, z.o / 2);
-        x.restore();
-      }
-      if (dt < 4200) kadr = requestAnimationFrame(chiz);
-      else c.remove();
-    }
-    kadr = requestAnimationFrame(chiz);
-    tozalagichlar.push(() => { cancelAnimationFrame(kadr); c.remove(); });
-  }
-
-  function sanab(elem, gacha, jami) {
-    const boshi = performance.now();
-    let kadr = 0;
-    function qadam(now) {
-      // rAF vaqti performance.now()dan biroz oldin bo'lishi mumkin — manfiy bo'lib qolmasin
-      const t = Math.max(0, Math.min(1, (now - boshi) / 1100));
-      const e = 1 - Math.pow(1 - t, 3);
-      elem.textContent = String(Math.round(gacha * e));
-      if (t < 1) kadr = requestAnimationFrame(qadam);
-    }
-    if (gacha === 0) { elem.textContent = "0"; return; }
-    kadr = requestAnimationFrame(qadam);
-    tozalagichlar.push(() => cancelAnimationFrame(kadr));
-  }
-
-  /* ------------------------------------------------------------------ */
-  /* 3. Test                                                            */
-  /* ------------------------------------------------------------------ */
-
-  // Hozircha emoji. Keyin shu ro'yxatga PNG/WEBP manzillari qo'yilsa bo'ldi —
-  // `.png` / `.webp` bilan tugagani rasm sifatida chiqadi, kodni o'zgartirish shart emas.
+  // Rasm bo'lsa rasm, yuklanmasa emoji: ChatGPT'da chizilgan stikerlar keyin qo'shiladi,
+  // ular yo'q paytda ham o'yin to'liq ko'rinishda ishlaydi.
   const STIKERLAR = {
-    togri: ["😎", "🤩", "🥳", "🔥", "👏", "🕵️"],
-    xato: ["🤣", "😂", "🙈", "🤡", "😹", "🫣"],
+    togri: ["😎", "🤩", "🥳", "🔥", "👏", "🕵️"].map((e, i) => ({ rasm: "/uydosh/stiker/togri-" + (i + 1) + ".png", emoji: e })),
+    xato: ["🤣", "😂", "🙈", "🤡", "😹", "🫣"].map((e, i) => ({ rasm: "/uydosh/stiker/xato-" + (i + 1) + ".png", emoji: e })),
   };
 
   function stikerElementi(s, tur) {
     const quti = el("div", "stiker " + (tur === "togri" ? "stiker-togri" : "stiker-xato"));
-    if (/\.(png|webp)(\?.*)?$/i.test(s)) {
-      const r = el("img");
-      r.src = s;
-      r.alt = "";
-      qosh(quti, r);
-    } else {
-      qosh(quti, el("span", null, s));
-    }
+    const emoji = () => { quti.replaceChildren(el("span", null, s.emoji)); };
+    const r = el("img");
+    r.alt = "";
+    r.addEventListener("error", emoji);
+    r.src = s.rasm;
+    qosh(quti, r);
     return quti;
   }
 
-  function tasodifiy(royxat) {
-    return royxat[Math.floor(Math.random() * royxat.length)];
-  }
-
-  function natijaChiz(s, d) {
-    tozala();
+  function natijaChiz(s, d, egasi, h) {
+    U.tozala();
     s.replaceChildren();
     const sinf = d.togri >= 7 ? "zor" : d.togri >= 4 ? "ortacha" : "yomon";
     const emoji = d.togri >= 7 ? "🏆" : d.togri >= 4 ? "🙂" : "🫠";
@@ -726,29 +735,27 @@
     qosh(s, k);
 
     const q = el("div", "tugmalar ustun");
+    qosh(q, tugma("📸 Natijani storyga", "ikkilamchi", () => {
+      if (!egasi) return toast("Rasm tayyorlanmadi", "xato");
+      U.storyUlash(() => U.rasm.natijaRasmi(h.men, egasi, d.togri, d.jami, d.izoh), "natija", d.togri + "/" + d.jami + " — " + egasi.ism + "ni taniyman! 🎯");
+    }));
     qosh(q, tugma("🧍 Tabloni ko'rish", "katta", () => git("#/profil/" + d.id)));
     qosh(q, tugma("🏠 Boshqa uydosh", "ikkilamchi", () => git("#/")));
     qosh(s, q);
 
-    sanab(son, d.togri, d.jami);
-    if (d.togri >= 7) {
-      konfetti();
-      ovozChal("g'alaba");
-      tit("togri");
-    } else {
-      tit();
-    }
+    U.sanab(son, d.togri);
+    if (d.togri >= 7) { U.konfetti(); U.ovozChal("g'alaba"); tit("togri"); } else tit();
   }
 
   async function testEkrani(id) {
     const t = ++tartib;
-    tozala();
-    orqaTugmasi(true);
+    U.tozala();
+    U.orqaYangila();
     const s = sahifaOch("test");
     skelet(s, 3);
     let h, d;
     try {
-      [h, d] = await Promise.all([holatOl(), api("testBoshla", { id: id })]);
+      [h, d] = await Promise.all([U.holatOl(), U.api("testBoshla", { id: id })]);
     } catch (e) {
       if (t !== tartib) return;
       return xatoKarta(s, e, () => testEkrani(id));
@@ -766,23 +773,21 @@
       const q = d.savollar[idx];
       s.replaceChildren();
 
-      // Tepa qator: egasining boshi, progress, ovoz tugmasi.
       const bosh = el("div", "test-bosh");
-      const dum = personaj(egasi ? egasi.korinish : {}, "dumaloq kichik", true);
-      if (egasi) dum.style.background = fonUsti(fonRangi(egasi.korinish));
+      const dum = boshDoira(egasi ? egasi.korinish : {}, "kichik");
       const prog = el("div", "progress");
       const iz = el("div", "iz");
       const to = el("div", "iz-toldi");
       to.style.width = Math.round((idx / n) * 100) + "%";
       qosh(prog, el("div", "progress-yozuv", (idx + 1) + "/" + n), qosh(iz, to));
-      const ovoz = el("button", "ovoz", ovozYoqilgan() ? "🔊" : "🔇");
+      const ovoz = el("button", "ovoz", U.ovozYoqilgan() ? "🔊" : "🔇");
       ovoz.type = "button";
       ovoz.setAttribute("aria-label", "Ovoz");
       ovoz.addEventListener("click", () => {
-        const yoq = !ovozYoqilgan();
-        ovozniOrnat(yoq);
+        const yoq = !U.ovozYoqilgan();
+        U.ovozniOrnat(yoq);
         ovoz.textContent = yoq ? "🔊" : "🔇";
-        if (yoq) ovozChal("togri");
+        if (yoq) U.ovozChal("togri");
       });
       qosh(bosh, dum, prog, ovoz);
       qosh(s, bosh);
@@ -814,7 +819,7 @@
           tit("tanlov");
           let r;
           try {
-            r = await api("javob", { id: id, kod: q.kod, variant: i });
+            r = await U.api("javob", { id: id, kod: q.kod, variant: i });
           } catch (e) {
             if (t !== tartib) return;
             toast(e.message, "xato");
@@ -832,18 +837,18 @@
             else x.classList.add("sonuk");
           });
           to.style.width = Math.round(((idx + 1) / n) * 100) + "%";
-          ovozChal(r.togrimi ? "togri" : "xato");
+          U.ovozChal(r.togrimi ? "togri" : "xato");
           tit(r.togrimi ? "togri" : "xato");
 
           const tur = r.togrimi ? "togri" : "xato";
           const panel = el("div", "reaksiya reaksiya-" + tur);
-          qosh(panel, stikerElementi(tasodifiy(STIKERLAR[tur]), tur));
+          qosh(panel, stikerElementi(U.tasodifiy(STIKERLAR[tur]), tur));
           qosh(panel, el("div", "reaksiya-sarlavha", r.togrimi ? "To'g'ri!" : "Xato!"));
           qosh(panel, el("p", "hazil", r.hazil || ""));
           const oxirgi = r.tugadi || idx + 1 >= n;
           qosh(panel, tugma(oxirgi ? "Natijani ko'rish 🎉" : "Keyingi savol →", "katta", () => {
             if (oxirgi) {
-              natijaChiz(s, { id: id, togri: r.togri, jami: r.jami, izoh: r.izoh });
+              natijaChiz(s, { id: id, togri: r.togri, jami: r.jami, izoh: r.izoh }, egasi, h);
             } else {
               idx++;
               savolChiz();
@@ -860,157 +865,18 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* 4. Bezash                                                          */
-  /* ------------------------------------------------------------------ */
-
-  const KAT_BELGI = {
-    teri: "🧑", soch: "💇", soch_rang: "🎨", koz: "👀", moylov: "🧔",
-    kozoynak: "👓", bosh: "🎩", kiyim: "👕", kiyim_rang: "🌈", qol: "📱", fon: "🖼️",
-  };
-  // Shu kategoriyalarda mini ko'rinish BUTUN tanani ko'rsatadi, qolganlarida faqat boshni.
-  const TANALI = { kiyim: true, qol: true };
-
-  async function bezashEkrani() {
-    const t = ++tartib;
-    tozala();
-    orqaTugmasi(true);
-    const s = sahifaOch("bezash");
-    skelet(s, 2);
-    let h;
-    try {
-      // Yangi "ochilgan" soni kerak: test topshirgach yangi narsalar ochilgan bo'ladi.
-      h = await holatOl(true);
-    } catch (e) {
-      if (t !== tartib) return;
-      return xatoKarta(s, e, bezashEkrani);
-    }
-    if (t !== tartib) return;
-    const men = h.odamlar.find((o) => o.id === h.men.id);
-    if (!men) return xatoKarta(s, new Error("Profil topilmadi"), null);
-
-    const ochilgan = h.men.ochilgan;
-    const tanlov = Object.assign({}, men.korinish);
-    let faol = h.katalog[0].kod;
-
-    s.replaceChildren();
-    qosh(s, sarlavha("🎨 Bezash", "Ochiq narsalar: " + ochilgan + " ta test topshirding", true));
-
-    const sahna = el("div", "bezash-sahna");
-    const rasm = el("div", "bezash-rasm");
-    qosh(sahna, rasm);
-    const tasodifTugma = tugma("🎲 Tasodifiy", "kichik ikkilamchi tasodif-tugma", () => {
-      for (const kat of h.katalog) {
-        const ochiq = kat.variantlar.filter((v) => (v.qulf || 0) <= ochilgan);
-        tanlov[kat.kod] = tasodifiy(ochiq).id;
-      }
-      tit("tanlov");
-      qaytaChiz();
-    });
-    qosh(sahna, tasodifTugma);
-    qosh(s, sahna);
-
-    const tablar = el("div", "tablar");
-    qosh(s, tablar);
-    const tarmoq = el("div", "tanlov-tarmoq");
-    qosh(s, tarmoq);
-
-    const saqlashQatori = el("div", "saqlash-qatori");
-    const saqlash = tugma("💾 Saqlash", "katta", async () => {
-      saqlash.disabled = true;
-      try {
-        await api("korinish", { korinish: tanlov });
-        tit("togri");
-        toast("Saqlandi ✨");
-        holatKesh = null; // kartochkadagi rasm yangilansin
-        git("#/");
-      } catch (e) {
-        toast(e.message, "xato");
-        saqlash.disabled = false;
-      }
-    });
-    qosh(s, qosh(saqlashQatori, saqlash));
-
-    function sahnaChiz() {
-      rasm.replaceChildren();
-      qosh(rasm, personaj(tanlov, "bezash-personaj", false));
-      sahna.style.background = fonUsti(variantRangi("fon", tanlov.fon) || "#3b2a6b");
-    }
-
-    function tablarChiz() {
-      tablar.replaceChildren();
-      for (const kat of h.katalog) {
-        const b = el("button", "tab" + (kat.kod === faol ? " faol" : ""), (KAT_BELGI[kat.kod] || "•") + " " + kat.nom);
-        b.type = "button";
-        b.addEventListener("click", () => {
-          faol = kat.kod;
-          tit("tanlov");
-          tablarChiz();
-          tarmoqChiz();
-          b.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
-        });
-        qosh(tablar, b);
-      }
-    }
-
-    function tarmoqChiz() {
-      tarmoq.replaceChildren();
-      const kat = h.katalog.find((k) => k.kod === faol);
-      const rangli = kat.variantlar.every((v) => v.rang);
-      for (const v of kat.variantlar) {
-        const yopiq = (v.qulf || 0) > ochilgan;
-        const b = el("button", "tile" + (tanlov[kat.kod] === v.id ? " tanlangan" : "") + (yopiq ? " yopiq" : ""));
-        b.type = "button";
-        const ko = el("div", "tile-korinish");
-        if (rangli) {
-          const sw = el("span", "swatch");
-          sw.style.background = kat.kod === "fon" ? fonUsti(v.rang) : v.rang;
-          qosh(ko, sw);
-        } else {
-          const k2 = Object.assign({}, tanlov);
-          k2[kat.kod] = v.id;
-          // Soch variantlari bosh kiyim ostida ko'rinmay qolmasin.
-          if (kat.kod === "soch") k2.bosh = "yoq";
-          qosh(ko, personaj(k2, TANALI[kat.kod] ? "tile-tana" : "tile-bosh", !TANALI[kat.kod]));
-        }
-        qosh(b, ko, el("div", "tile-nom", v.nom));
-        if (yopiq) qosh(b, el("div", "qulf", "🔒 " + (v.qulf - ochilgan) + " ta test"));
-        b.addEventListener("click", () => {
-          if (yopiq) {
-            tit("xato");
-            toast("Yana " + (v.qulf - ochilgan) + " ta test topshirsang ochiladi 🔒");
-            return;
-          }
-          tanlov[kat.kod] = v.id;
-          tit("tanlov");
-          qaytaChiz();
-        });
-        qosh(tarmoq, b);
-      }
-    }
-
-    function qaytaChiz() {
-      sahnaChiz();
-      tarmoqChiz();
-    }
-
-    sahnaChiz();
-    tablarChiz();
-    tarmoqChiz();
-  }
-
-  /* ------------------------------------------------------------------ */
   /* 5. Savollarim                                                      */
   /* ------------------------------------------------------------------ */
 
   async function savollarimEkrani() {
     const t = ++tartib;
-    tozala();
-    orqaTugmasi(true);
+    U.tozala();
+    U.orqaYangila();
     const s = sahifaOch("savollarim");
     skelet(s, 3);
     let h, d;
     try {
-      [h, d] = await Promise.all([holatOl(), api("savollarim")]);
+      [h, d] = await Promise.all([U.holatOl(), U.api("savollarim")]);
     } catch (e) {
       if (t !== tartib) return;
       return xatoKarta(s, e, savollarimEkrani);
@@ -1020,7 +886,6 @@
     const javoblar = Object.assign({}, d.javoblar);
     s.replaceChildren();
     qosh(s, sarlavha("📝 Savollarim", "Halol javob ber — uydoshlaring shu bo'yicha seni taniydi", true));
-
     const progress = el("div", "yozuv-progress");
     qosh(s, progress);
 
@@ -1028,11 +893,11 @@
     const saqlash = tugma("💾 Saqlash", "katta", async () => {
       saqlash.disabled = true;
       try {
-        await api("javoblarim", { javoblar: javoblar });
+        await U.api("javoblarim", { javoblar: javoblar });
         tit("togri");
         toast("Saqlandi ✨");
-        holatKesh = null;
-        git("#/profil/" + h.men.id, true);
+        U.holatniEskirt();
+        git("#/", true);
       } catch (e) {
         toast(e.message, "xato");
         saqlash.disabled = false;
@@ -1072,23 +937,14 @@
   /* Ishga tushirish                                                    */
   /* ------------------------------------------------------------------ */
 
-  function davraEkrani(bolim) {
-    ++tartib;
-    tozala();
-    orqaTugmasi(true);
-    const s = sahifaOch("davra");
-    qosh(s, sarlavha("🎲 Davra", null, true));
-    window.UydoshDavrasi.chiz(s, (amal, qism) => api(amal, qism, "/api/davra"), bolim);
-  }
+  U.amallar = {};
 
   function yonaltir() {
     const y = yolniOl();
     switch (y.nom) {
       case "profil": return profilEkrani(y.id);
       case "test": return testEkrani(y.id);
-      case "bezash": return bezashEkrani();
       case "savollarim": return savollarimEkrani();
-      case "davra": return davraEkrani(y.bolim);
       default: return uyEkrani();
     }
   }
@@ -1098,7 +954,7 @@
     try { tg.expand(); } catch (_) { /* */ }
     // Tepadan tortganda Mini App yopilib qolmasin (o'yin o'rtasida juda xunuk).
     try { if (tg.disableVerticalSwipes) tg.disableVerticalSwipes(); } catch (_) { /* */ }
-    try { tg.setHeaderColor("#1b1033"); tg.setBackgroundColor("#1b1033"); } catch (_) { /* eski versiya */ }
+    try { tg.setHeaderColor("#2a1238"); tg.setBackgroundColor("#2a1238"); } catch (_) { /* eski versiya */ }
     try { tg.BackButton.onClick(orqagaOtish); } catch (_) { /* */ }
   }
 

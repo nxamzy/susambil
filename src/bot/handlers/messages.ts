@@ -41,6 +41,7 @@ import {
   yigimSummasiKeldi,
 } from "./yigim.js";
 import { narsaNomiKeldi, narsaNomTahririKeldi } from "./narsalar.js";
+import { tilakJavobiKeldi } from "./uydoshTilak.js";
 import { summaTekshir } from "../../core/topshiriq.js";
 import { joriyNavbatchimi } from "../../core/rotation.js";
 
@@ -288,6 +289,10 @@ export function register(bot: Bot) {
 
     if (holat?.tur === "narsa_nom") {
       return narsaNomTahririKeldi(ctx, holat.narsaId, ctx.message.text.trim());
+    }
+
+    if (holat?.tur === "tilak_javob") {
+      return tilakJavobiKeldi(ctx, holat.tilakId, ctx.message.text);
     }
 
     const u = await kim(ctx.from.id);

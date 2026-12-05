@@ -3206,3 +3206,196 @@ export function uydoshTurtkiMatni(kim: string): string {
     `2 daqiqa — va hamma seni qanchalik bilishini ko'rasan.`,
   ].join("\n");
 }
+
+/* ------------------------------------------------------------------------ */
+/* 🧍 Uydoshlar, 2-bosqich: tilak, quti, hisobot, tabriknoma                */
+/* ------------------------------------------------------------------------ */
+
+/** Egasiga: kimdir tablosiga tilak osdi (yoki matnini yangiladi). */
+export function uydoshTilakMatni(kimdan: string, matn: string, yangilandi: boolean): string {
+  return `💌 <b>${esc(kimdan)}</b> tablongga tilak ${yangilandi ? "yangiladi" : "osdi"}: «${esc(matn)}»`;
+}
+
+/** "💬 Javob berish" bosilgach — bot javob matnini so'raydi. */
+export function uydoshTilakJavobSorovi(kimdan: string, matn: string): string {
+  return [
+    `💬 <b>${esc(kimdan)}</b> tilagiga javobingni yoz:`,
+    `«${esc(matn)}»`,
+    ``,
+    `<i>Bitta xabar yetarli. Bekor qilish — pastdagi tugma.</i>`,
+  ].join("\n");
+}
+
+/** Tilak egasiga (yozgan odamga): tablo egasi javob berdi. */
+export function uydoshTilakJavobiMatni(kim: string, javob: string): string {
+  return `💬 <b>${esc(kim)}</b> tilagingga javob berdi: «${esc(javob)}»`;
+}
+
+export const UYDOSH_TILAK_JAVOB_YUBORILDI = "✅ Javobing yuborildi.";
+export const UYDOSH_TILAK_JAVOB_ESKIRGAN = "Bu tilak topilmadi yoki sening tablongga tegishli emas.";
+
+/** Maktub tushganda egasiga — mazmuni ham, kim yozgani ham AYTILMAYDI. */
+export function uydoshMaktubTushdiMatni(): string {
+  return "📮 Yangi yil qutingga maktub tushdi! 1-yanvar 00:00 da ochiladi 👀";
+}
+
+export function uydoshQutiOchildiMatni(soni: number): string {
+  return `📮 Yangi yil quting ochildi! ${soni} ta maktub seni kutyapti 🎉`;
+}
+
+/** Tablo rasmi guruhga chiqqanda izoh. */
+export function uydoshTabloGuruhIzohi(ism: string): string {
+  return `🧍 <b>${esc(ism)}</b> ning tablosi — kim uni yaxshi biladi? 🎯`;
+}
+
+/** Tabriknoma (rasm) izohi: 1024 belgidan oshmaydi (matn ≤ 300). */
+export function uydoshTabriknomaIzohi(kimdan: string, matn: string): string {
+  const s = [`🎁 <b>${esc(kimdan)}</b> sizga tabriknoma yubordi!`];
+  if (matn.trim()) s.push(``, esc(matn.trim()));
+  return s.join("\n");
+}
+
+/** Deep link: "🧍 X ning tablosi" ochish tugmasi bilan javob. */
+export function uydoshTabloChaqirigi(ism: string): string {
+  return `🧍 <b>${esc(ism)}</b> ning tablosi — uni qanchalik bilasan? Sinab ko'r 👇`;
+}
+
+const HISOBOT_HAZILLARI = {
+  past: [
+    "Tanish bo'lgan, lekin hali yaqin emassizlar 😅",
+    "Uydoshlar seni 'o'rtoq'dek biladi, 'jigar'dek emas 😂",
+  ],
+  orta: [
+    "Yomon emas — yarmini bilishadi, yarmi sir 🤫",
+    "Sirlaring hali ham saqlanib turibdi 🕵️",
+  ],
+  yuqori: [
+    "Seni kitobdek o'qishadi 📖",
+    "Sirlaring ochiq kitob — endi biroz sir saqla 😏",
+  ],
+} as const;
+
+/**
+ * Egasiga kunlik hisobot. `xulosa` — sof `hisobotXulosasi` natijasi.
+ * "Eng kam biladigan" odamga maslahat — hazil, ayblov emas.
+ */
+export function uydoshHisobotiMatni(x: {
+  soni: number;
+  eng: { ism: string; togri: number; jami: number };
+  kam: { ism: string; togri: number; jami: number };
+  ortacha: number;
+  jami: number;
+  teng: boolean;
+}): string {
+  const ulush = x.jami > 0 ? x.ortacha / x.jami : 0;
+  const guruh = ulush < 0.4 ? HISOBOT_HAZILLARI.past : ulush < 0.7 ? HISOBOT_HAZILLARI.orta : HISOBOT_HAZILLARI.yuqori;
+  const hazil = guruh[Math.floor(ulush * 100) % guruh.length]!;
+  const s = [`📊 <b>Tablongning hisoboti keldi!</b>`, `${x.soni} uydosh o'ynadi`];
+  if (x.teng) {
+    s.push(`hamma bir xil topdi: ${x.eng.togri}/${x.eng.jami}`);
+  } else {
+    s.push(
+      `seni eng yaxshi biladi: <b>${esc(x.eng.ism)}</b>, ${x.eng.togri}/${x.eng.jami}`,
+      `eng kam biladi: <b>${esc(x.kam.ism)}</b>, ${x.kam.togri}/${x.kam.jami}`,
+    );
+  }
+  s.push(`o'rtacha: ${x.ortacha}/${x.jami}`, hazil);
+  if (!x.teng) s.push(`maslahat: ${esc(x.kam.ism)} bilan bir choy ichib, yaxshilab gaplashib ol 😂`);
+  return s.join("\n");
+}
+
+/* ------------------------------------------------------------------------ */
+/* 🎅 Kim bu? — guruh o'yini                                                */
+/* ------------------------------------------------------------------------ */
+
+export const OYIN_ALLAQACHON = "O'yin allaqachon ketyapti";
+export const OYIN_GURUHDA = "🎅 \"Kim bu?\" o'yini faqat uy guruhida o'ynaladi.";
+export const OYIN_ROYXATDAN_OTMAGAN = "Faqat uy a'zolari o'ynay oladi — botda /start bosing.";
+export const OYIN_TAYYOR_YOQ = "Hali hech kim o'zi haqidagi savollarga javob bermagan — o'yin uchun odam yo'q. Uydoshlar ilovasida javob bering 🙂";
+
+export function oyinBoshlandiMatni(boshlovchi: string, raundlar: number): string {
+  return [
+    `🎅 <b>Kim bu?</b> o'yini boshlandi!`,
+    `${esc(boshlovchi)} boshladi — ${raundlar} raund.`,
+    `Har raundda uydoshlardan birining 3 ta javobi chiqadi, sen kimligini top 🕵️`,
+  ].join("\n");
+}
+
+/** Raund xabari: misollar (3-shaxsda) + hozirgi javoblar soni. */
+export function oyinRaundMatni(raqam: number, jami: number, misollar: string[], javoblar: number): string {
+  const s = [`🎅 <b>Kim bu?</b> (${raqam}/${jami})`, ``, ...misollar.map(esc), ``];
+  s.push(javoblar > 0 ? `<i>${javoblar} kishi javob berdi</i>` : `<i>Kim bu? Pastdan tanla 👇</i>`);
+  return s.join("\n");
+}
+
+/** Raund yopilgach oshkor: egasi va kim to'g'ri topdi. */
+export function oyinOshkorMatni(
+  raqam: number,
+  jami: number,
+  misollar: string[],
+  egasi: string,
+  togrilar: string[],
+  javoblar: number,
+): string {
+  const s = [`🎅 <b>Kim bu?</b> (${raqam}/${jami})`, ``, ...misollar.map(esc), ``, `Bu — <b>${esc(egasi)}</b>! 🎉`];
+  s.push(
+    togrilar.length > 0
+      ? `✅ Topdi: ${togrilar.map((i) => `<b>${esc(i)}</b>`).join(", ")}`
+      : `😂 Hech kim topolmadi!`,
+  );
+  s.push(`<i>${javoblar} kishi javob berdi</i>`);
+  return s.join("\n");
+}
+
+export function oyinYakuniMatni(hisob: { ism: string; togri: number; jami: number }[]): string {
+  const s = [`🏆 <b>O'yin yakuni</b>`, AJRATGICH];
+  if (hisob.length === 0) s.push(`Hech kim javob bermadi 🙈`);
+  const medal = ["🥇", "🥈", "🥉"];
+  for (const [i, q] of hisob.entries()) s.push(`${medal[i] ?? "▫️"} ${esc(q.ism)} — <b>${q.togri}</b>/${q.jami}`);
+  s.push(``, `<i>Bu faqat shu o'yin hisobi 🙂</i>`);
+  return s.join("\n");
+}
+
+/* ------------------------------------------------------------------------ */
+/* 🎭 Mafiya kechasi                                                        */
+/* ------------------------------------------------------------------------ */
+
+export function mafiyaEloniMatni(soat: string, izoh: string, qatnashchilar: string[], rollarTarqatildi = false): string {
+  const s = [`🎭 <b>Bugun soat ${esc(soat)} da Mafiya!</b>${izoh.trim() ? ` ${esc(izoh.trim())}` : ""}`];
+  s.push(`Qo'shilganlar (${qatnashchilar.length}): ${qatnashchilar.map(esc).join(", ") || "—"}`);
+  if (rollarTarqatildi) s.push(``, `Rollar tarqatildi 🤫`);
+  return s.join("\n");
+}
+
+export function mafiyaYigildiMatni(soni: number): string {
+  return `🎉 <b>Jamoa yig'ildi!</b> ${soni} kishi — kechga o'ynaymiz`;
+}
+
+export function mafiyaEslatmaMatni(soat: string): string {
+  return `⏰ 30 daqiqadan keyin Mafiya! (soat ${esc(soat)})`;
+}
+
+const ROL_NOMI: Record<string, string> = {
+  mafiya: "🔪 Mafiya",
+  komissar: "🕵️ Komissar",
+  doktor: "💉 Doktor",
+  tinch: "🙂 Tinch aholi",
+};
+const ROL_IZOHI: Record<string, string> = {
+  mafiya: "Kechasi boshqa mafiya bilan kelishib bir kishini tanla. Kunduzi o'zingni tinch aholidek tut 😏",
+  komissar: "Har kecha bir kishining mafiya yoki yo'qligini so'ra. Ogoh bo'l — seni ham izlashadi 🔍",
+  doktor: "Har kecha bir kishini qutqar (o'zingni ham mumkin). Kim o'lishini bilolmaysan, taxmin qil 🩺",
+  tinch: "Kunduzi muhokama qil va ovoz ber — mafiyani top! 🗳",
+};
+
+/** Har o'yinchining O'Z DM'iga ketadigan MAXFIY rol. Guruhga hech qachon chiqmaydi. */
+export function mafiyaRolMatni(rol: string, soat: string): string {
+  return [
+    `🎭 <b>Mafiya (soat ${esc(soat)})</b> — sening rolying:`,
+    ``,
+    `<b>${ROL_NOMI[rol] ?? esc(rol)}</b>`,
+    ROL_IZOHI[rol] ?? "",
+    ``,
+    `🤫 Hech kimga ko'rsatma!`,
+  ].join("\n");
+}

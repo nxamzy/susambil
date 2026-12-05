@@ -17,7 +17,19 @@ import {
   musorEslatmasiKerakmi,
 } from "../core/musor.js";
 import { navbatchiUser, navbatniElonQil } from "../bot/handlers/musor.js";
-import { mafiyaEslatmalari } from "../bot/handlers/mafiya.js";
+import { jimOyinlarniYop } from "../bot/handlers/uydoshOyin.js";
+import { uydoshMafiyaEslatmalari } from "../bot/handlers/uydoshMafiya.js";
+import {
+  hisobotNomzodlari,
+  hisobotQatorlari,
+  hisobotniEgalla as uydoshHisobotniEgalla,
+  hisobotniQaytar as uydoshHisobotniQaytar,
+  qutiNomzodlari,
+  qutiniEgalla,
+  qutiniQaytar,
+  userOl,
+} from "../core/uydoshBaza.js";
+import { HISOBOT_SOATI, hisobotKerakmi, hisobotXulosasi, maktubOchiqmi } from "../core/uydoshQuti.js";
 import {
   navbatSignallari,
   ochiqSignalKodlari,
@@ -75,8 +87,10 @@ import {
   tolovMuddatGuruhXabari,
   tolovMuddatXabari,
   yigimEslatmaXabari,
+  uydoshHisobotiMatni,
+  uydoshQutiOchildiMatni,
 } from "../bot/text.js";
-import { musorTashladimKeyboard, UZR_TUGMA, yigimTolashKeyboard } from "../bot/keyboards.js";
+import { musorTashladimKeyboard, UZR_TUGMA, uydoshKeyboard, yigimTolashKeyboard } from "../bot/keyboards.js";
 
 const SOAT_MS = 60 * 60_000;
 const KUN_MS = 24 * SOAT_MS;
@@ -125,7 +139,6 @@ function tolovTugmasi(siklId: number): InlineKeyboard {
  * mustaqil: biri xato bersa, ikkinchisi baribir ishlaydi.
  */
 export async function eslatmalarniTekshir(api: Api): Promise<void> {
-  await mafiyaEslatmalari(api).catch((e) => console.error("[eslatma] mafiya xatosi:", e));
   await kunlikMusor(api).catch((e) => console.error("[eslatma] kunlik musor xatosi:", e));
   await navbatEslatmalari(api).catch((e) => console.error("[eslatma] navbat xatosi:", e));
   await oraliqVazifaEslatmalari(api).catch((e) => console.error("[eslatma] oraliq vazifa xatosi:", e));
@@ -136,6 +149,66 @@ export async function eslatmalarniTekshir(api: Api): Promise<void> {
   await shikoyatEslatmalari(api).catch((e) => console.error("[eslatma] shikoyat xatosi:", e));
   await navbatHisobotlari(api).catch((e) => console.error("[eslatma] navbat hisoboti xatosi:", e));
   await oylikHisobotlar(api).catch((e) => console.error("[eslatma] oylik hisobot xatosi:", e));
+  await uydoshEslatmalari(api).catch((e) => console.error("[eslatma] uydoshlar xatosi:", e));
+}
+
+// ---------------------------------------------------------------------------
+// 🧍 UYDOSHLAR — tablo hisoboti, Yangi yil qutisi, Mafiya, jim o'yin
+// ---------------------------------------------------------------------------
+
+/**
+ * Uydoshlar o'yinining fon ishlari. Hammasi holatdan qayta hisoblanadi
+ * (bayroq emas) va har biri o'zining ARZON tekshiruvi bilan boshlanadi —
+ * bu funksiya har Telegram yangilanishida chaqiriladi:
+ *  - tablo hisoboti: avval soat (Toshkent) >= 20, so'ng bitta so'rov;
+ *  - quti: avval vaqt (1-yanvar), so'ng DM olmaganlar;
+ *  - Mafiya/jim o'yin: bugungi eslatilmagan tadbir / ketayotgan o'yin (qisman indeks).
+ */
+async function uydoshEslatmalari(api: Api): Promise<void> {
+  await uydoshHisobotlari(api).catch((e) => console.error("[eslatma] tablo hisoboti xatosi:", e));
+  await uydoshQutiOchildi(api).catch((e) => console.error("[eslatma] quti xatosi:", e));
+  await uydoshMafiyaEslatmalari(api).catch((e) => console.error("[eslatma] uydosh mafiya xatosi:", e));
+  await jimOyinlarniYop(api).catch((e) => console.error("[eslatma] jim o'yin xatosi:", e));
+}
+
+/** Kunda bir marta (20:00 dan keyin) tablo egasiga: yangi o'ynaganlar bo'lsa qisqa hisobot. */
+async function uydoshHisobotlari(api: Api): Promise<void> {
+  const hozir = new Date();
+  if (toshkentSoat(hozir) < HISOBOT_SOATI) return;
+
+  for (const n of await hisobotNomzodlari()) {
+    if (
+      !hisobotKerakmi({ hozir, oxirgiHisobot: n.hisobot_ts, oxirgiTugadi: n.oxirgi, tugatganlar: n.soni })
+    ) continue;
+    // Egallash ATOMIK (hisobot_ts hali eskisi bo'lsa) — parallel chaqiruvda bitta DM.
+    if (!(await uydoshHisobotniEgalla(n.id, n.hisobot_ts))) continue;
+
+    const xulosa = hisobotXulosasi(await hisobotQatorlari(n.id));
+    const odam = await userOl(n.id);
+    const yetdi =
+      xulosa && odam
+        ? await shaxsiy(api, odam, uydoshHisobotiMatni(xulosa), {
+            reply_markup: uydoshKeyboard(config.uydoshUrl, "🧍 Tablomni ochish", n.id),
+          })
+        : false;
+    // Yetmasa qaytaramiz: "yetkazilgandan keyin belgilash" qoidasi.
+    if (!yetdi) await uydoshHisobotniQaytar(n.id, n.hisobot_ts);
+  }
+}
+
+/** 1-yanvar 00:00 dan keyin: kamida bitta maktubi bor har odamga BIR MARTA "quting ochildi". */
+async function uydoshQutiOchildi(api: Api): Promise<void> {
+  if (!maktubOchiqmi()) return;
+  for (const n of await qutiNomzodlari()) {
+    if (!(await qutiniEgalla(n.id))) continue;
+    const odam = await userOl(n.id);
+    const yetdi = odam
+      ? await shaxsiy(api, odam, uydoshQutiOchildiMatni(n.soni), {
+          reply_markup: uydoshKeyboard(config.uydoshUrl, "📮 Qutimni ochish", n.id),
+        })
+      : false;
+    if (!yetdi) await qutiniQaytar(n.id);
+  }
 }
 
 // ---------------------------------------------------------------------------

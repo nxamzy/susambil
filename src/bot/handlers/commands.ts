@@ -30,9 +30,10 @@ import {
 } from "../keyboards.js";
 import {
   AJRATGICH, chekla, esc, faollikMatni, ismlar, muddatHolati, navbatXabari, qisqaSana,
-  qollanmaIzohi, sana, tanishtirish, tolovKorinishi, uydoshlarMatni,
+  qollanmaIzohi, sana, tanishtirish, tolovKorinishi, uydoshlarMatni, uydoshTabloChaqirigi,
 } from "../text.js";
 import { holatOl, holatOrnat, holatTozala, sorovniEslat } from "../state.js";
+import { userOl } from "../../core/uydoshBaza.js";
 import { yigimKorinishMatni } from "./yigim.js";
 import { vazifaPaneliniKorsat } from "./navbat.js";
 
@@ -360,12 +361,17 @@ export function register(bot: Bot) {
 
     const mavjud = await kim(ctx.from.id);
     if (mavjud) {
-      if (ctx.match === "mafiya") {
-        const manzil = new URL(config.uydoshUrl);
-        manzil.hash = "/davra/mafiya";
-        return ctx.reply("🎭 Bugungi Mafiya ro'yxatini Uydoshlar ichida oching.", {
-          reply_markup: uydoshKeyboard(manzil.href, "Mafiyaga yozilish"),
-        });
+      // Tablo havolasi (`https://t.me/<bot>?start=uydosh_<id>`) — shu odamning
+      // tablosini Mini App'da ochadi. Noma'lum/ketgan id bo'lsa — oddiy panel.
+      const tablo = /^uydosh_(\d+)$/.exec(ctx.match);
+      if (tablo) {
+        const egasi = await userOl(Number(tablo[1]));
+        if (egasi) {
+          return ctx.reply(uydoshTabloChaqirigi(egasi.ism), {
+            parse_mode: "HTML",
+            reply_markup: uydoshKeyboard(config.uydoshUrl, "🧍 Tablosini ochish", egasi.id),
+          });
+        }
       }
       return ctx.reply(await panelMatni(), {
         parse_mode: "HTML",
