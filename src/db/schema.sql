@@ -1289,3 +1289,43 @@ CREATE TABLE IF NOT EXISTS uydosh_urinishlar (
 );
 
 CREATE INDEX IF NOT EXISTS uydosh_urinishlar_oynovchi_idx ON uydosh_urinishlar (oynovchi_id);
+
+-- Mafiyaga yozilish: guruhda har kuni bitta e'lon, odamning ismi bir marta.
+CREATE TABLE IF NOT EXISTS mafiya_kechalari (
+  id           SERIAL PRIMARY KEY,
+  chat_id      BIGINT NOT NULL,
+  sana         DATE NOT NULL,
+  guruh_msg_id INT,
+  eslatildi    TIMESTAMPTZ,
+  UNIQUE (chat_id, sana)
+);
+
+CREATE TABLE IF NOT EXISTS mafiya_qatnashuv (
+  kecha_id INT NOT NULL REFERENCES mafiya_kechalari(id),
+  user_id  INT NOT NULL REFERENCES users(id),
+  yozildi  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (kecha_id, user_id)
+);
+
+CREATE INDEX IF NOT EXISTS mafiya_qatnashuv_user_idx ON mafiya_qatnashuv (user_id);
+
+-- Kunlik savolning variantlari birinchi ochilganda saqlanadi. Hamma
+-- uydoshlar kun davomida aynan shu variantlarni ko'radi.
+CREATE TABLE IF NOT EXISTS guruh_savollari (
+  chat_id    BIGINT NOT NULL,
+  sana       DATE NOT NULL,
+  savol      TEXT NOT NULL,
+  variantlar JSONB NOT NULL CHECK (jsonb_typeof(variantlar) = 'array'),
+  PRIMARY KEY (chat_id, sana)
+);
+
+CREATE TABLE IF NOT EXISTS guruh_savoli_ovozlari (
+  chat_id      BIGINT NOT NULL,
+  sana         DATE NOT NULL,
+  user_id      INT NOT NULL REFERENCES users(id),
+  tanlangan_id INT,
+  PRIMARY KEY (chat_id, sana, user_id),
+  FOREIGN KEY (chat_id, sana) REFERENCES guruh_savollari(chat_id, sana)
+);
+
+CREATE INDEX IF NOT EXISTS guruh_savoli_ovozlari_user_idx ON guruh_savoli_ovozlari (user_id);

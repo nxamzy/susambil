@@ -360,6 +360,13 @@ export function register(bot: Bot) {
 
     const mavjud = await kim(ctx.from.id);
     if (mavjud) {
+      if (ctx.match === "mafiya") {
+        const manzil = new URL(config.uydoshUrl);
+        manzil.hash = "/davra/mafiya";
+        return ctx.reply("🎭 Bugungi Mafiya ro'yxatini Uydoshlar ichida oching.", {
+          reply_markup: uydoshKeyboard(manzil.href, "Mafiyaga yozilish"),
+        });
+      }
       return ctx.reply(await panelMatni(), {
         parse_mode: "HTML",
         reply_markup: menyuKeyboard(mavjud.admin, await joriyNavbatchimi(mavjud.room_id)),

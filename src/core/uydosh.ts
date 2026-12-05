@@ -367,6 +367,8 @@ export function standartKorinish(): Korinish {
 export function korinishniTekshir(
   kirish: unknown,
   ochilgan: number,
+  /** Egasi haqida testni tugatganlar soni — `yokiDost` qulflari shu bilan ochiladi */
+  _topshirganlar = 0,
 ): { ok: true; korinish: Korinish } | { ok: false; xato: string } {
   if (!kirish || typeof kirish !== "object") return { ok: false, xato: "ko'rinish yo'q" };
   const k = standartKorinish();

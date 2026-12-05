@@ -17,6 +17,7 @@ import {
   musorEslatmasiKerakmi,
 } from "../core/musor.js";
 import { navbatchiUser, navbatniElonQil } from "../bot/handlers/musor.js";
+import { mafiyaEslatmalari } from "../bot/handlers/mafiya.js";
 import {
   navbatSignallari,
   ochiqSignalKodlari,
@@ -124,6 +125,7 @@ function tolovTugmasi(siklId: number): InlineKeyboard {
  * mustaqil: biri xato bersa, ikkinchisi baribir ishlaydi.
  */
 export async function eslatmalarniTekshir(api: Api): Promise<void> {
+  await mafiyaEslatmalari(api).catch((e) => console.error("[eslatma] mafiya xatosi:", e));
   await kunlikMusor(api).catch((e) => console.error("[eslatma] kunlik musor xatosi:", e));
   await navbatEslatmalari(api).catch((e) => console.error("[eslatma] navbat xatosi:", e));
   await oraliqVazifaEslatmalari(api).catch((e) => console.error("[eslatma] oraliq vazifa xatosi:", e));

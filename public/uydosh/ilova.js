@@ -69,10 +69,10 @@
   /* API va umumiy holat                                                */
   /* ------------------------------------------------------------------ */
 
-  async function api(amal, qism) {
+  async function api(amal, qism, manzil = API_MANZIL) {
     let r;
     try {
-      r = await fetch(API_MANZIL, {
+      r = await fetch(manzil, {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-Init-Data": (tg && tg.initData) || "" },
         body: JSON.stringify(Object.assign({ amal: amal }, qism || {})),
@@ -145,6 +145,7 @@
     if (q[0] === "test" && Number.isInteger(id)) return { nom: "test", id: id };
     if (q[0] === "bezash") return { nom: "bezash" };
     if (q[0] === "savollarim") return { nom: "savollarim" };
+    if (q[0] === "davra") return { nom: "davra", bolim: q[1] };
     return { nom: "uy" };
   }
 
@@ -278,6 +279,7 @@
     const men = h.odamlar.find((o) => o.id === h.men.id);
     qosh(s, sarlavha("🏠 Bizning uy", "Uydoshlaring seni qanchalik taniydi?"));
     if (men) qosh(s, menKartasi(h, men));
+    qosh(s, tugma("🎲 Davra · Savol, Mafiya, yutuqlar", "ikkilamchi davra-kirish", () => git("#/davra")));
     qosh(s, ochilishQatori(h));
 
     const xonalar = new Map();
@@ -1070,6 +1072,15 @@
   /* Ishga tushirish                                                    */
   /* ------------------------------------------------------------------ */
 
+  function davraEkrani(bolim) {
+    ++tartib;
+    tozala();
+    orqaTugmasi(true);
+    const s = sahifaOch("davra");
+    qosh(s, sarlavha("🎲 Davra", null, true));
+    window.UydoshDavrasi.chiz(s, (amal, qism) => api(amal, qism, "/api/davra"), bolim);
+  }
+
   function yonaltir() {
     const y = yolniOl();
     switch (y.nom) {
@@ -1077,6 +1088,7 @@
       case "test": return testEkrani(y.id);
       case "bezash": return bezashEkrani();
       case "savollarim": return savollarimEkrani();
+      case "davra": return davraEkrani(y.bolim);
       default: return uyEkrani();
     }
   }

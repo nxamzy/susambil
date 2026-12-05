@@ -441,6 +441,19 @@ yozadi, xonasini tanlaydi, tamom.
 
 Kim ulanganini ko'rish: `/royxat` (admin).
 
+### Uydoshlar Mini Appidagi Davra
+
+Botning shaxsiy chatida **🧍 Uydoshlar → Uydoshlarni ochish → 🎲 Davra**.
+
+- **Kun savoli** har kuni yangilanadi. Anonim ovoz bergach umumiy natijani
+  ko'rish va shu kuni tanlovni o'zgartirish mumkin.
+- **Mafiya** bugungi ro'yxatni ko'rsatadi. Birinchi a'zo yozilganda bot
+  uy guruhiga taklif yuboradi. Toshkent vaqti bilan 21:00 da ro'yxat
+  yopiladi va bot yozilganlarni guruhda eslatadi.
+- **Yutuqlar** har bir a'zoning o'zi bajargan ishlaridan hisoblanadi.
+
+Yangilashdan oldin `npm run db:setup` orqali Davra jadvallarini yarating.
+
 ## Foydalanish
 
 Oddiy a'zolar uchun **buyruq kerak emas** — panel tugmalari yetarli.
