@@ -1,0 +1,317 @@
+/**
+ * ♟ "Shaxmat turniri" — olimpiya tizimi (Telegram'ga ulash). Qoidalar sof:
+ * `core/shaxmat.ts`; SQL: `core/shaxmatBaza.ts`.
+ *
+ * Oqim: guruhda `/turnir` → jonli yozilish xabari (Mafiya kabi, tahrirlanib
+ * boradi) → tashkilotchi "🎲 Qur'a tashlash" → guruhga "kim kim bilan" e'loni
+ * + har partiya alohida xabar (natija tugmalari bilan) + har o'yinchiga DM →
+ * natijalar kiritilgach bot keyingi raund qur'asini O'ZI tashlaydi → chempion.
+ * O'YIN: `faollik`, navbat, to'lovga yozilmaydi; ochko/reyting yo'q.
+ */
+import { randomUUID } from "node:crypto";
+import { GrammyError, type Api, type Bot, type Context } from "grammy";
+import { guruhId, kim, shaxsiy } from "../group.js";
+import { partiyaKeyboard, turnirBekorKeyboard, turnirKeyboard } from "../keyboards.js";
+import {
+  OYIN_ROYXATDAN_OTMAGAN,
+  TURNIR_GURUHDA,
+  partiyaNatijaMatni,
+  turnirEloniMatni,
+  turnirGolibMatni,
+  turnirRaqibDM,
+  turnirRaundMatni,
+} from "../text.js";
+import {
+  faolTurnir,
+  keyingiRaund,
+  natijaKirit,
+  partiyaMsgId,
+  partiyalar,
+  partiyaniOl,
+  qatnashchilar,
+  qurniTashla,
+  turnirgaQoshil,
+  turnirniBekorQil,
+  turnirniOchir,
+  turnirniOl,
+  turnirXabarId,
+  turnirYarat,
+  type Partiya,
+  type Turnir,
+} from "../../core/shaxmatBaza.js";
+import { userOl } from "../../core/uydoshBaza.js";
+import { TURNIR_MIN, ishtirokchiSoni, raundNomi } from "../../core/shaxmat.js";
+
+/** Xatoni qisqa yozadi — `ctx` ni hech qachon (unda bot tokeni bor). */
+function xato(joy: string, e: unknown): void {
+  console.error(`[shaxmat] ${joy}:`, e instanceof Error ? e.message : e);
+}
+
+/** "message is not modified" — zararsiz, jim o'tkaziladi. */
+async function tahrirla(api: Api, chatId: number, msgId: number, matn: string, extra: object = {}): Promise<void> {
+  try {
+    await api.editMessageText(chatId, msgId, matn, { parse_mode: "HTML", ...extra });
+  } catch (e) {
+    if (e instanceof GrammyError && e.description.includes("message is not modified")) return;
+    xato("tahrirlanmadi", e);
+  }
+}
+
+function nomi(p: readonly Partiya[], raund: number): string {
+  return raundNomi(ishtirokchiSoni(p.map((x) => ({ qora: x.qora_id }))), raund);
+}
+
+/** Guruhdagi jonli yozilish xabarini yangilaydi; tugmalar faqat yozilish paytida. */
+async function eloniniYangila(api: Api, id: number): Promise<void> {
+  const t = await turnirniOl(id);
+  if (!t || t.chat_id === null || t.guruh_msg_id === null) return;
+  const q = await qatnashchilar(id);
+  await tahrirla(api, t.chat_id, t.guruh_msg_id, turnirEloniMatni(t.egasi_ism, q.map((x) => x.ism), t.holat), {
+    // Turnir ketayotganda faqat "✖️ Bekor qilish" qoladi; tugagach tugma yo'q.
+    ...(t.holat === "yozilish"
+      ? { reply_markup: turnirKeyboard(id) }
+      : t.holat === "ketmoqda"
+        ? { reply_markup: turnirBekorKeyboard(id) }
+        : {}),
+  });
+}
+
+/** Bitta partiya xabarini yuboradi (tugmalar bilan) va `msg_id`ni saqlaydi. */
+async function partiyaniYubor(api: Api, chatId: number, p: Partiya, raundN: string): Promise<void> {
+  if (p.qora_id === null || p.qora_ism === null) return;
+  try {
+    const m = await api.sendMessage(chatId, partiyaNatijaMatni(raundN, p.oq_ism, p.qora_ism, null), {
+      parse_mode: "HTML",
+      reply_markup: partiyaKeyboard(p.id, { id: p.oq_id, ism: p.oq_ism }, { id: p.qora_id, ism: p.qora_ism }),
+    });
+    await partiyaMsgId(p.id, m.message_id);
+  } catch (e) {
+    xato("partiya xabari yuborilmadi", e);
+  }
+}
+
+/**
+ * Raundni e'lon qiladi: guruhga "kim kim bilan", har partiyaga alohida xabar,
+ * har o'yinchiga DM. Qaytaradi — DM yetmagan ismlar (tashkilotchiga alert uchun).
+ */
+async function raundniElonQil(api: Api, chatId: number, raund: number, p: Partiya[]): Promise<string[]> {
+  const raundN = nomi(p, raund);
+  try {
+    await api.sendMessage(
+      chatId,
+      turnirRaundMatni(raundN, p.map((x) => ({ oq: x.oq_ism, qora: x.qora_ism }))),
+      { parse_mode: "HTML" },
+    );
+  } catch (e) {
+    xato("raund e'loni yuborilmadi", e);
+  }
+  for (const x of p) await partiyaniYubor(api, chatId, x, raundN);
+
+  const yetmagan: string[] = [];
+  for (const x of p) {
+    const juft: { id: number; raqib: string | null; rang: "oq" | "qora" }[] = [
+      { id: x.oq_id, raqib: x.qora_ism, rang: "oq" },
+      ...(x.qora_id !== null ? [{ id: x.qora_id, raqib: x.oq_ism, rang: "qora" as const }] : []),
+    ];
+    for (const j of juft) {
+      const odam = await userOl(j.id);
+      const yetdi = odam ? await shaxsiy(api, odam, turnirRaqibDM(j.raqib, j.rang, raundN)) : false;
+      if (!yetdi && odam) yetmagan.push(odam.ism);
+    }
+  }
+  return yetmagan;
+}
+
+/** O'tgan raund partiya xabarlaridan tugmalarni olib tashlaydi (yakuniy matn qoladi). */
+async function raundTugmalariniYop(api: Api, chatId: number, p: Partiya[], raund: number): Promise<void> {
+  const raundN = nomi(p, raund);
+  for (const x of p) {
+    if (x.msg_id === null || x.qora_ism === null) continue;
+    const golib = x.golib_id === x.oq_id ? x.oq_ism : x.golib_id === x.qora_id ? x.qora_ism : null;
+    await tahrirla(api, chatId, x.msg_id, partiyaNatijaMatni(raundN, x.oq_ism, x.qora_ism, golib));
+  }
+}
+
+/** Natijadan keyin: raund to'lgan bo'lsa — keyingi raund yoki chempion. */
+async function davomEttir(api: Api, t: Turnir): Promise<void> {
+  if (t.chat_id === null) return;
+  const n = await keyingiRaund(t.id, randomUUID());
+  if (n.tur === "yoq") return;
+
+  const otgan = await partiyalar(t.id, n.otgan);
+  await raundTugmalariniYop(api, t.chat_id, otgan, n.otgan);
+
+  if (n.tur === "raund") {
+    const yetmagan = await raundniElonQil(api, t.chat_id, n.raund, n.partiyalar);
+    if (yetmagan.length > 0) {
+      const egasi = await userOl(t.egasi_id);
+      if (egasi) {
+        await shaxsiy(api, egasi, `♟ Raqib haqidagi DM yetmadi (botga /start bosmagan bo'lishi mumkin): ${yetmagan.join(", ")}`);
+      }
+    }
+    return;
+  }
+
+  const golib = await userOl(n.golibId);
+  const f = n.final;
+  try {
+    await api.sendMessage(
+      t.chat_id,
+      turnirGolibMatni(golib?.ism ?? "?", f && f.qora_ism !== null ? { oq: f.oq_ism, qora: f.qora_ism } : null),
+      { parse_mode: "HTML" },
+    );
+  } catch (e) {
+    xato("chempion e'loni yuborilmadi", e);
+  }
+  await eloniniYangila(api, t.id);
+}
+
+async function alert(ctx: Context, text: string): Promise<void> {
+  await ctx.answerCallbackQuery({ text, show_alert: true }).catch(() => {});
+}
+
+/** Hech bir handler tashqariga xato otmasin (webhook 500 → Telegram qayta yuboradi). */
+function xavfsiz<C extends Context>(joy: string, fn: (ctx: C) => Promise<unknown>) {
+  return async (ctx: C) => {
+    try {
+      await fn(ctx);
+    } catch (e) {
+      xato(joy, e);
+      if (ctx.callbackQuery) await ctx.answerCallbackQuery({ text: "Xatolik, qayta urinib ko'ring" }).catch(() => {});
+    }
+  };
+}
+
+const NATIJA_XATO: Record<string, string> = {
+  yoq: "Bu partiya topilmadi.",
+  yopiq: "Turnir tugagan yoki bekor qilingan.",
+  eski: "Bu raund allaqachon yopilgan — keyingi raund ketmoqda.",
+  dam: "Bu dam olish, natija kerak emas 😴",
+  ruxsat_yoq: "Natijani faqat shu partiya o'yinchilari yoki tashkilotchi kiritadi.",
+  notogri: "G'olib shu partiya o'yinchilaridan biri bo'lishi kerak.",
+  hal_qilingan: "Natija allaqachon kiritilgan. Xato bo'lsa — tashkilotchi o'zgartiradi.",
+};
+
+export function register(bot: Bot) {
+  bot.command(
+    "turnir",
+    xavfsiz("/turnir", async (ctx) => {
+      if (ctx.chat.type === "private") return ctx.reply(TURNIR_GURUHDA);
+      const chatId = await guruhId();
+      if (ctx.chat.id !== chatId || chatId === null) return;
+      const u = await kim(ctx.from?.id);
+      if (!u) return ctx.reply(OYIN_ROYXATDAN_OTMAGAN);
+
+      const bor = await faolTurnir();
+      if (bor) {
+        // Holat + joriy raundning hal bo'lmagan partiyalarini qayta chiqaradi
+        // (xabar yo'qolgan/yetmagan bo'lsa ham turnir to'xtab qolmasin).
+        const q = await qatnashchilar(bor.id);
+        await ctx.reply(`Turnir allaqachon ochiq 👇\n\n${turnirEloniMatni(bor.egasi_ism, q.map((x) => x.ism), bor.holat)}`, {
+          parse_mode: "HTML",
+          ...(bor.holat === "yozilish" ? { reply_markup: turnirKeyboard(bor.id) } : {}),
+        });
+        if (bor.holat === "ketmoqda") {
+          const p = await partiyalar(bor.id, bor.raund);
+          const raundN = nomi(p, bor.raund);
+          for (const x of p) if (x.golib_id === null) await partiyaniYubor(ctx.api, chatId, x, raundN);
+        }
+        return;
+      }
+
+      const id = await turnirYarat(u.id, chatId);
+      if (id === null) return ctx.reply("Turnir allaqachon ochiq — /turnir ni qayta bosing.");
+      try {
+        const m = await ctx.api.sendMessage(chatId, turnirEloniMatni(u.ism, [u.ism], "yozilish"), {
+          parse_mode: "HTML",
+          reply_markup: turnirKeyboard(id),
+        });
+        await turnirXabarId(id, m.message_id);
+      } catch (e) {
+        xato("e'lon yuborilmadi", e);
+        await turnirniOchir(id);
+      }
+    }),
+  );
+
+  const qoshChiq = (ha: boolean) =>
+    xavfsiz<Context & { match: string | RegExpMatchArray }>("qo'shilish", async (ctx) => {
+      const men = await kim(ctx.from?.id);
+      if (!men) return alert(ctx, OYIN_ROYXATDAN_OTMAGAN);
+      const id = Number(ctx.match[1]);
+      const n = await turnirgaQoshil(id, men.id, ha);
+      if (n.holat === "yoq") return alert(ctx, "Bunday turnir topilmadi.");
+      if (n.holat === "yopiq") return alert(ctx, "Yozilish yopilgan — qur'a tashlangan.");
+      await ctx.answerCallbackQuery({ text: ha ? "✋ Qo'shilding!" : "🚪 Chiqding" }).catch(() => {});
+      if (n.ozgardi) await eloniniYangila(ctx.api, id);
+    });
+  bot.callbackQuery(/^shaxmat_qosh:(\d+)$/, qoshChiq(true));
+  bot.callbackQuery(/^shaxmat_chiq:(\d+)$/, qoshChiq(false));
+
+  bot.callbackQuery(
+    /^shaxmat_qura:(\d+)$/,
+    xavfsiz("qur'a", async (ctx) => {
+      const men = await kim(ctx.from.id);
+      if (!men) return alert(ctx, OYIN_ROYXATDAN_OTMAGAN);
+      const id = Number(ctx.match[1]);
+      const n = await qurniTashla(id, men.id, randomUUID());
+      if (n.holat === "yoq") return alert(ctx, "Bunday turnir topilmadi.");
+      if (n.holat === "egasi_emas") return alert(ctx, "Qur'ani faqat tashkilotchi tashlaydi.");
+      if (n.holat === "allaqachon") return alert(ctx, "Qur'a allaqachon tashlangan.");
+      if (n.holat === "kam") return alert(ctx, `Kamida ${TURNIR_MIN} kishi kerak (hozir ${n.soni}).`);
+
+      await ctx.answerCallbackQuery({ text: "🎲 Qur'a tashlandi!" }).catch(() => {});
+      await eloniniYangila(ctx.api, id);
+      const t = await turnirniOl(id);
+      if (!t || t.chat_id === null) return;
+      const yetmagan = await raundniElonQil(ctx.api, t.chat_id, 1, n.partiyalar);
+      if (yetmagan.length > 0) {
+        await shaxsiy(ctx.api, men, `♟ Raqib haqidagi DM yetmadi (botga /start bosmagan bo'lishi mumkin): ${yetmagan.join(", ")}`);
+      }
+    }),
+  );
+
+  bot.callbackQuery(
+    /^shaxmat_natija:(\d+):(\d+)$/,
+    xavfsiz("natija", async (ctx) => {
+      const men = await kim(ctx.from.id);
+      if (!men) return alert(ctx, OYIN_ROYXATDAN_OTMAGAN);
+      const pid = Number(ctx.match[1]);
+      const p0 = await partiyaniOl(pid);
+      const t = p0 ? await turnirniOl(p0.turnir_id) : null;
+      // Tugma faqat turnir ketayotgan guruhda ishlaydi.
+      if (!p0 || !t || t.chat_id === null || ctx.chat?.id !== t.chat_id) return alert(ctx, NATIJA_XATO.yoq!);
+
+      const n = await natijaKirit(pid, Number(ctx.match[2]), men.id);
+      if (n.holat !== "ok") return alert(ctx, NATIJA_XATO[n.holat] ?? "Xatolik.");
+      await ctx.answerCallbackQuery({ text: "✅ Natija yozildi" }).catch(() => {});
+
+      const p = await partiyaniOl(pid);
+      if (n.ozgardi && p && p.msg_id !== null && p.qora_ism !== null) {
+        const raundN = nomi(await partiyalar(t.id, p.raund), p.raund);
+        const golib = p.golib_id === p.oq_id ? p.oq_ism : p.qora_ism;
+        // Tugmalar qoladi: raund yopilguncha tashkilotchi xatoni tuzata oladi.
+        await tahrirla(ctx.api, t.chat_id, p.msg_id, partiyaNatijaMatni(raundN, p.oq_ism, p.qora_ism, golib), {
+          reply_markup: partiyaKeyboard(p.id, { id: p.oq_id, ism: p.oq_ism }, { id: p.qora_id!, ism: p.qora_ism }),
+        });
+      }
+      // `ozgardi` bo'lmasa ham: avvalgi urinishda keyingi raund yaratilmay qolgan bo'lsa, shu bosish tiklaydi.
+      await davomEttir(ctx.api, t);
+    }),
+  );
+
+  bot.callbackQuery(
+    /^shaxmat_bekor:(\d+)$/,
+    xavfsiz("bekor", async (ctx) => {
+      const men = await kim(ctx.from.id);
+      if (!men) return alert(ctx, OYIN_ROYXATDAN_OTMAGAN);
+      const id = Number(ctx.match[1]);
+      const n = await turnirniBekorQil(id, men.id);
+      if (n === "yoq") return alert(ctx, "Bunday turnir topilmadi.");
+      if (n === "egasi_emas") return alert(ctx, "Turnirni faqat tashkilotchi bekor qiladi.");
+      if (n === "yopiq") return alert(ctx, "Turnir allaqachon yopilgan.");
+      await ctx.answerCallbackQuery({ text: "✖️ Turnir bekor qilindi" }).catch(() => {});
+      await eloniniYangila(ctx.api, id);
+    }),
+  );
+}

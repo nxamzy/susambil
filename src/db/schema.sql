@@ -1504,3 +1504,46 @@ CREATE TABLE IF NOT EXISTS uydosh_mafiya_qatnashchilar (
   PRIMARY KEY (mafiya_id, user_id)
 );
 CREATE INDEX IF NOT EXISTS uydosh_mafiya_qatnashchilar_user_idx ON uydosh_mafiya_qatnashchilar (user_id);
+
+-- "♟ Shaxmat turniri" — olimpiya tizimi (yutqazgan chiqadi). Guruhda bir vaqtda
+-- BITTA faol turnir (yozilish yoki ketmoqda) — qisman UNIQUE indeks, ikki
+-- kishi bir paytda /turnir bossa ham ikkinchi turnir ochilmaydi. `raund` —
+-- joriy raund raqami (0 = qur'a hali tashlanmagan). O'YIN: `faollik`ka,
+-- navbatga, to'lovga yozilmaydi; reyting/ochko yo'q.
+CREATE TABLE IF NOT EXISTS shaxmat_turnir (
+  id           SERIAL PRIMARY KEY,
+  egasi_id     INT NOT NULL REFERENCES users(id),
+  chat_id      BIGINT,
+  guruh_msg_id INT,
+  holat        TEXT NOT NULL DEFAULT 'yozilish'
+               CHECK (holat IN ('yozilish', 'ketmoqda', 'tugadi', 'bekor')),
+  raund        INT NOT NULL DEFAULT 0,
+  golib_id     INT REFERENCES users(id),
+  yaratildi    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS shaxmat_turnir_bitta_faol
+  ON shaxmat_turnir ((true)) WHERE holat IN ('yozilish', 'ketmoqda');
+
+CREATE TABLE IF NOT EXISTS shaxmat_qatnashchilar (
+  turnir_id INT NOT NULL REFERENCES shaxmat_turnir(id) ON DELETE CASCADE,
+  user_id   INT NOT NULL REFERENCES users(id),
+  qoshildi  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (turnir_id, user_id)
+);
+
+-- Bitta partiya = bitta juftlik. `qora_id IS NULL` — `oq_id` shu raundda dam
+-- oladi (toq son) va yozilishdayoq g'olib (`golib_id = oq_id`). `kiritdi_id` —
+-- natijani kim kiritgan (o'yinchi yoki tashkilotchi). `msg_id` — guruhdagi
+-- partiya xabari (natija tugmalari bilan).
+CREATE TABLE IF NOT EXISTS shaxmat_partiyalar (
+  id          SERIAL PRIMARY KEY,
+  turnir_id   INT NOT NULL REFERENCES shaxmat_turnir(id) ON DELETE CASCADE,
+  raund       INT NOT NULL,
+  oq_id       INT NOT NULL REFERENCES users(id),
+  qora_id     INT REFERENCES users(id),
+  golib_id    INT REFERENCES users(id),
+  kiritdi_id  INT REFERENCES users(id),
+  hal_qilindi TIMESTAMPTZ,
+  msg_id      INT
+);
+CREATE INDEX IF NOT EXISTS shaxmat_partiyalar_raund_idx ON shaxmat_partiyalar (turnir_id, raund);

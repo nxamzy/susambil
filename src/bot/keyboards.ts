@@ -978,3 +978,30 @@ export function mafiyaKeyboard(id: number): InlineKeyboard {
     .row()
     .text("🎲 Rollarni tarqatish", `umafiya_rol:${id}`);
 }
+
+/** Shaxmat turniri e'loni. Qur'a va bekor qilishni faqat tashkilotchi bosa oladi (handler tekshiradi). */
+export function turnirKeyboard(id: number): InlineKeyboard {
+  return new InlineKeyboard()
+    .text("✋ Qatnashaman", `shaxmat_qosh:${id}`)
+    .text("🚪 Chiqaman", `shaxmat_chiq:${id}`)
+    .row()
+    .text("🎲 Qur'a tashlash", `shaxmat_qura:${id}`)
+    .text("✖️ Bekor qilish", `shaxmat_bekor:${id}`);
+}
+
+/** Partiya natijasi: g'olibni o'yinchilardan biri yoki tashkilotchi bosadi. */
+export function partiyaKeyboard(
+  partiyaId: number,
+  oq: { id: number; ism: string },
+  qora: { id: number; ism: string },
+): InlineKeyboard {
+  return new InlineKeyboard()
+    .text(`🏆 ${oq.ism} yutdi`, `shaxmat_natija:${partiyaId}:${oq.id}`)
+    .row()
+    .text(`🏆 ${qora.ism} yutdi`, `shaxmat_natija:${partiyaId}:${qora.id}`);
+}
+
+/** Qur'a tashlangach e'londa faqat bekor qilish qoladi (tashkilotchi uchun). */
+export function turnirBekorKeyboard(id: number): InlineKeyboard {
+  return new InlineKeyboard().text("✖️ Bekor qilish", `shaxmat_bekor:${id}`);
+}

@@ -1,0 +1,74 @@
+/**
+ * "♟ Shaxmat turniri" — SOF qism: qur'a (juftlash), raund tugadimi, raund
+ * nomi. Bazaga ham grammY'ga ham murojaat yo'q (SQL — `shaxmatBaza.ts`,
+ * Telegram — `handlers/shaxmat.ts`).
+ *
+ * Olimpiya tizimi: har partiyadan faqat g'olib keyingi raundga o'tadi, oxirida
+ * bitta chempion qoladi. Bu O'YIN — `faollik`, navbat, to'lovga yozilmaydi,
+ * ochko/reyting/medal YO'Q (CLAUDE.md: "Ball/reyting … olib tashlandi").
+ */
+import { aralashtir } from "./uydoshOyin.js";
+
+/** Qur'a tashlash uchun kamida shuncha qatnashchi kerak. */
+export const TURNIR_MIN = 3;
+
+export type Juftlik = { oq: number; qora: number | null };
+
+/**
+ * Raund juftliklari. Ro'yxat urug' bo'yicha aralashtiriladi (bir xil urug' —
+ * bir xil qur'a, faqat test uchun muhim). Toq bo'lsa ROPPA-ROSA bitta odam
+ * dam oladi (`qora: null`) — iloji bo'lsa avval dam olmaganlardan biri:
+ * aks holda bir odam har raundda o'ynamay finalgacha chiqib ketishi mumkin edi.
+ * Oq/qora ham urug' bo'yicha tasodifiy (ro'yxatda birinchi turgan oq bo'lavermasin).
+ */
+export function juftla(idlar: readonly number[], urug: string, damOlganlar: readonly number[] = []): Juftlik[] {
+  const r = aralashtir([...new Set(idlar)], urug);
+  const natija: Juftlik[] = [];
+  if (r.length % 2 === 1) {
+    const i = r.findIndex((id) => !damOlganlar.includes(id));
+    const [dam] = r.splice(i === -1 ? 0 : i, 1);
+    natija.push({ oq: dam!, qora: null });
+  }
+  for (let i = 0; i + 1 < r.length; i += 2) {
+    const [oq, qora] = aralashtir([r[i]!, r[i + 1]!], `${urug}:rang:${i}`);
+    natija.push({ oq: oq!, qora: qora! });
+  }
+  // Dam oluvchi e'londa oxirida tursin.
+  return [...natija.filter((j) => j.qora !== null), ...natija.filter((j) => j.qora === null)];
+}
+
+export type PartiyaHolati = { oq_id: number; qora_id: number | null; golib_id: number | null };
+
+/**
+ * Raunddagi hamma partiya hal bo'ldimi. Dam olish qatori yozilishdayoq
+ * `golib_id = oq_id` bilan keladi; baribir shu yerda ham hal deb hisoblanadi
+ * (eski/yarim yozilgan qator raundni abadiy to'xtatib qo'ymasin).
+ */
+export function raundTugadimi(partiyalar: readonly PartiyaHolati[]): boolean {
+  if (partiyalar.length === 0) return false;
+  return partiyalar.every((p) => p.qora_id === null || p.golib_id !== null);
+}
+
+/** Keyingi raundga o'tganlar (partiyalar tartibida). */
+export function golibIdlar(partiyalar: readonly PartiyaHolati[]): number[] {
+  return partiyalar
+    .map((p) => (p.qora_id === null ? p.oq_id : p.golib_id))
+    .filter((id): id is number => id !== null);
+}
+
+export function turnirTugadimi(golibSoni: number): boolean {
+  return golibSoni === 1;
+}
+
+/** Raundda nechta odam o'ynayotganiga qarab nomi. `raqam` — boshqa hollarda "N-raund". */
+export function raundNomi(ishtirokchiSoni: number, raqam: number): string {
+  if (ishtirokchiSoni === 2) return "Final";
+  if (ishtirokchiSoni >= 3 && ishtirokchiSoni <= 4) return "Yarim final";
+  if (ishtirokchiSoni >= 5 && ishtirokchiSoni <= 8) return "Chorak final";
+  return `${raqam}-raund`;
+}
+
+/** Partiyalardan shu raund ishtirokchilari soni (dam oluvchi ham kiradi). */
+export function ishtirokchiSoni(juftlar: readonly { qora: number | null }[]): number {
+  return juftlar.reduce((n, j) => n + (j.qora === null ? 1 : 2), 0);
+}
