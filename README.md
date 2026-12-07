@@ -383,6 +383,9 @@ Tashkilotchi "➕ Odam qo'shish" bilan "✋" bosmagan uydoshlarni ham qo'shadi/c
 (faqat yozilish paytida; qo'shilganga DM boradi). 🧍 Uydoshlar Mini App'dagi "♟ Turnir"
 ekranida — tablo (raundlar, g'oliblar, chempion), qo'shilish, turnir ochish va odam
 qo'shish; qur'a va natija esa faqat guruhda.
+🎁 Sovg'a: `/turnir Pitsa 🍕` (ochishda) yoki `/sovga …` (faqat tashkilotchi; bo'sh `/sovga` — olib tashlaydi),
+Mini App'da ham. Belgilanmasa — chempionga tasodifiy virtual sovg'a; chempion va faxriy finalchiga DM boradi.
+⚠️ Yangi `shaxmat_turnir.sovga` ustuni: deploy'dan OLDIN `npm run db:setup`.
 
 ## Admin hisobotlari
 

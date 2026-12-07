@@ -8,7 +8,10 @@ import {
   raundNomi,
   raundlarniGuruhla,
   raundTugadimi,
+  sovganiTozala,
+  tasodifiySovga,
   turnirTugadimi,
+  VIRTUAL_SOVGALAR,
   type Juftlik,
 } from "./shaxmat.js";
 
@@ -107,4 +110,18 @@ test("raundlarniGuruhla: raund bo'yicha guruhlaydi, tartiblaydi va nom beradi", 
 
 test("raundlarniGuruhla: bo'sh ro'yxat — bo'sh tablo", () => {
   assert.deepEqual(raundlarniGuruhla([]), []);
+});
+
+test("sovganiTozala: bo'sh → null, bo'shliqlar yig'iladi, 100 belgigacha", () => {
+  assert.equal(sovganiTozala(""), null);
+  assert.equal(sovganiTozala("   \n "), null);
+  assert.equal(sovganiTozala(null), null);
+  assert.equal(sovganiTozala("  Pitsa   \n 🍕 "), "Pitsa 🍕");
+  assert.equal(sovganiTozala("a".repeat(150))!.length, 100);
+});
+
+test("tasodifiySovga: ro'yxatdan oladi, chegaralarda ham", () => {
+  assert.equal(tasodifiySovga(() => 0), VIRTUAL_SOVGALAR[0]);
+  assert.equal(tasodifiySovga(() => 0.9999999), VIRTUAL_SOVGALAR[VIRTUAL_SOVGALAR.length - 1]);
+  assert.ok(VIRTUAL_SOVGALAR.includes(tasodifiySovga()));
 });
