@@ -737,6 +737,9 @@ Hammasi O'YIN: `faollik`ka, navbatga, to'lovga yozmaydi. Sof qoidalar (testli):
   qur'a va natija FAQAT guruhda (tasdiq bosqichi o'sha yerda).
 - `/turnir` yozilish paytida yangi xabar jonli xabarga aylanadi (`guruh_msg_id` ko'chadi, eskisidan
   tugmalar olinadi) — tugmali eski nusxa matni eskirib qolmasin.
+- 🎁 Sovg'a: `shaxmat_turnir.sovga` (NULL = virtual, `tasodifiySovga`). `/turnir <sovg'a>`, `/sovga` va Mini App
+  `shaxmatSovga` → bitta `turnirSovgaQoy` (`sovganiTozala`, faqat tashkilotchi, faqat faol turnir). Chempion e'loni
+  sovg'ani + faxriy finalchini aytadi, ikkalasiga DM (yetmasa jim). Ochko EMAS. Yangi ustun — deploy'dan oldin `npm run db:setup`.
 
 ## Vercel: never `sql.end()` inside a request handler
 
