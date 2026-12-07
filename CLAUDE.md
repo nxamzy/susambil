@@ -730,6 +730,13 @@ Hammasi O'YIN: `faollik`ka, navbatga, to'lovga yozmaydi. Sof qoidalar (testli):
   Bitta xato bosish finalni hal qilib yubormasin. Bekor qilinganda joriy partiya
   tugmalari o'chadi va guruhga "✖️ ... bekor qilindi" yuboriladi.
 - Ochko, reyting, medal YO'Q; `faollik`, navbat, to'lovga bog'lanmagan.
+- Tashkilotchi boshqalarni qo'shadi/chiqaradi (`odamniBoshqar`, faqat `yozilish`, o'zini chiqara
+  olmaydi): guruhda "➕ Odam qo'shish" → `shaxmat_odam:<id>:<uid>` ro'yxati, Mini App'da `shaxmatOdam`.
+  Guruh tugmalari va `api/uydosh.ts` bitta funksiyadan o'tadi (`turnirOchish`, `turnirQoshilish`,
+  `turnirOdamBoshqar`) — Mafiya kabi. Mini App (`shaxmat` amali) — faqat tablo/ochish/qo'shilish;
+  qur'a va natija FAQAT guruhda (tasdiq bosqichi o'sha yerda).
+- `/turnir` yozilish paytida yangi xabar jonli xabarga aylanadi (`guruh_msg_id` ko'chadi, eskisidan
+  tugmalar olinadi) — tugmali eski nusxa matni eskirib qolmasin.
 
 ## Vercel: never `sql.end()` inside a request handler
 

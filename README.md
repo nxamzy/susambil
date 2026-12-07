@@ -379,6 +379,10 @@ bitta faol turnir. Ochko/reyting yo'q, `faollik`, navbat va to'lovga bog'lanmaga
 Turnir ketayotganda `/turnir`: tashkilotchiga hal bo'lmagan partiyalar qayta chiqadi
 (eski nusxadan tugmalar olinadi), boshqalarga faqat joriy raund juftliklari.
 Qur'adan keyin bekor qilinsa — partiya tugmalari o'chadi va guruhga e'lon qilinadi.
+Tashkilotchi "➕ Odam qo'shish" bilan "✋" bosmagan uydoshlarni ham qo'shadi/chiqaradi
+(faqat yozilish paytida; qo'shilganga DM boradi). 🧍 Uydoshlar Mini App'dagi "♟ Turnir"
+ekranida — tablo (raundlar, g'oliblar, chempion), qo'shilish, turnir ochish va odam
+qo'shish; qur'a va natija esa faqat guruhda.
 
 ## Admin hisobotlari
 

@@ -6,6 +6,7 @@ import {
   ishtirokchiSoni,
   juftla,
   raundNomi,
+  raundlarniGuruhla,
   raundTugadimi,
   turnirTugadimi,
   type Juftlik,
@@ -88,4 +89,22 @@ test("3 kishi 2 raundda chempionga yetadi", () => {
   }
   assert.equal(raund, 2);
   assert.equal(qolganlar.length, 1);
+});
+
+test("raundlarniGuruhla: raund bo'yicha guruhlaydi, tartiblaydi va nom beradi", () => {
+  const p = [
+    { raund: 2, qora_id: 3, id: 5 },
+    { raund: 1, qora_id: 2, id: 1 },
+    { raund: 1, qora_id: 4, id: 2 },
+    { raund: 1, qora_id: null, id: 3 },
+  ];
+  const g = raundlarniGuruhla(p);
+  assert.deepEqual(g.map((r) => r.raund), [1, 2]);
+  assert.equal(g[0]!.nomi, "Chorak final"); // 2+2+1 = 5 kishi
+  assert.deepEqual(g[0]!.partiyalar.map((x) => x.id), [1, 2, 3]);
+  assert.equal(g[1]!.nomi, "Final");
+});
+
+test("raundlarniGuruhla: bo'sh ro'yxat — bo'sh tablo", () => {
+  assert.deepEqual(raundlarniGuruhla([]), []);
 });
