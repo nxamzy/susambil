@@ -95,3 +95,24 @@ export function raundlarniGuruhla<T extends { raund: number; qora_id: number | n
       return { raund, nomi: raundNomi(ishtirokchiSoni(ps.map((p) => ({ qora: p.qora_id }))), raund), partiyalar: ps };
     });
 }
+
+/** Sovg'a matni: bo'shliqlar yig'iladi, 100 belgigacha; bo'sh bo'lsa — null (virtual sovg'a). */
+export function sovganiTozala(s: string | null | undefined): string | null {
+  const t = [...(s ?? "").replace(/\s+/g, " ").trim()].slice(0, 100).join("").trim();
+  return t === "" ? null : t;
+}
+
+/** Tashkilotchi sovg'a belgilamasa — shulardan biri (hazil, haqiqiy narsa emas). */
+export const VIRTUAL_SOVGALAR: readonly string[] = [
+  "👑 Shaxmat qiroli toji",
+  "🏆 Oltin kubok",
+  "🍫 Bir quti shokolad (virtual)",
+  "⭐ Uyning eng aqlli odami unvoni",
+  "🧠 Bir hafta \"grossmeyster\" deb chaqirilish huquqi",
+  "🎖 Uy shaxmat ordeni",
+];
+
+export function tasodifiySovga(rnd: () => number = Math.random): string {
+  const i = Math.min(VIRTUAL_SOVGALAR.length - 1, Math.floor(rnd() * VIRTUAL_SOVGALAR.length));
+  return VIRTUAL_SOVGALAR[i]!;
+}

@@ -711,12 +711,40 @@
         qosh(joy, qosh(el("div", "shaxmat-chempion"),
           el("div", "shaxmat-kubok", "🏆"),
           el("div", "shaxmat-chempion-ism", t.golib.ism),
-          el("p", "shaxmat-kichik", "Chempion! Olimpiya tizimi, tashkilotchi: " + t.egasi.ism)));
+          el("p", "shaxmat-kichik", "Chempion! Olimpiya tizimi, tashkilotchi: " + t.egasi.ism),
+          el("p", "shaxmat-kichik", sovgaMatni(t))));
       }
       if (t.holat === "yozilish") yozilish(t, d.odamlar);
-      else if (t.holat === "ketmoqda") qosh(joy, el("p", "varaq-izoh", "🎲 Turnir ketmoqda. Natijalar guruhdagi partiya xabarlarida kiritiladi."));
+      else if (t.holat === "ketmoqda") {
+        qosh(joy, el("p", "varaq-izoh", "🎲 Turnir ketmoqda. Natijalar guruhdagi partiya xabarlarida kiritiladi."));
+        qosh(joy, el("p", "varaq-izoh", sovgaMatni(t)));
+      }
+      if (t.menEgasimi && (t.holat === "yozilish" || t.holat === "ketmoqda")) sovgaFormasi(t);
       if (t.raundlar && t.raundlar.length) qosh(joy, tablo(t));
       if (t.holat === "tugadi") ochishTugmasi("♟ Yangi turnir ochish");
+    }
+
+    /** Matn `textContent` orqali qo'yiladi (`el`) — sovg'a HTML sifatida o'qilmaydi. */
+    function sovgaMatni(t) {
+      return t.sovga ? "🎁 Sovg'a: " + t.sovga : "🎁 Virtual sovg'a (tashkilotchi belgilamagan)";
+    }
+
+    /** Tashkilotchi chempion sovg'asini belgilaydi; bo'sh saqlansa — virtual sovg'a. */
+    function sovgaFormasi(t) {
+      const k = el("div", "mafiya-karta");
+      const kirit = el("input"); kirit.type = "text"; kirit.maxLength = 100;
+      kirit.placeholder = "Masalan: Pitsa 🍕 (bo'sh — virtual sovg'a)";
+      kirit.value = t.sovga || "";
+      const saqla = U.tugma("🎁 Saqlash", "ikkilamchi", async () => {
+        saqla.disabled = true;
+        try {
+          const r = await U.api("shaxmatSovga", { id: t.id, matn: kirit.value.trim() || null });
+          U.toast(r.sovga ? "Sovg'a saqlandi 🎁" : "Virtual sovg'a bo'ladi 🎁");
+          chiz();
+        } catch (e) { U.toast(e.message, "xato"); saqla.disabled = false; }
+      });
+      qosh(k, el("label", null, "🎁 Chempionga sovg'a"), kirit, saqla);
+      qosh(joy, k);
     }
 
     function ochishTugmasi(matn) {
@@ -741,6 +769,7 @@
       const k = el("div", "mafiya-karta shaxmat-karta");
       qosh(k, el("div", "shaxmat-kubok", "♟"));
       qosh(k, el("p", "mafiya-egasi", "📣 Tashkilotchi: " + t.egasi.ism));
+      qosh(k, el("p", "mafiya-hisob", sovgaMatni(t)));
       const ism = t.qatnashchilar.map((x) => x.ism).join(", ") || "—";
       qosh(k, el("p", "mafiya-hisob", "Qatnashchilar (" + t.qatnashchilar.length + "): " + ism));
       const bor = t.menQoshildimmi;

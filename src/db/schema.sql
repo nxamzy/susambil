@@ -1523,6 +1523,8 @@ CREATE TABLE IF NOT EXISTS shaxmat_turnir (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS shaxmat_turnir_bitta_faol
   ON shaxmat_turnir ((true)) WHERE holat IN ('yozilish', 'ketmoqda');
+-- Tashkilotchi belgilagan sovg'a matni (/turnir <sovg'a>, /sovga); NULL = virtual sovg'a.
+ALTER TABLE shaxmat_turnir ADD COLUMN IF NOT EXISTS sovga TEXT;
 
 CREATE TABLE IF NOT EXISTS shaxmat_qatnashchilar (
   turnir_id INT NOT NULL REFERENCES shaxmat_turnir(id) ON DELETE CASCADE,

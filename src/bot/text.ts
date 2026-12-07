@@ -3414,8 +3414,11 @@ export function turnirEloniMatni(
   ismlar: string[],
   holat: "yozilish" | "ketmoqda" | "tugadi" | "bekor",
   golib?: string | null,
+  sovga?: string | null,
 ): string {
-  const s = [`♟ <b>Shaxmat turniri!</b>`, `Tashkilotchi: ${esc(egasi)}`, ``];
+  const s = [`♟ <b>Shaxmat turniri!</b>`, `Tashkilotchi: ${esc(egasi)}`];
+  if (sovga) s.push(`🎁 Sovg'a: <b>${esc(sovga)}</b>`);
+  s.push(``);
   s.push(`Qatnashchilar (${ismlar.length}): ${ismlar.map(esc).join(", ") || "—"}`);
   if (holat === "yozilish") {
     s.push(``, `Olimpiya tizimi: yutqazgan chiqadi, oxirida bitta chempion 🏆`);
@@ -3459,12 +3462,36 @@ export function partiyaTasdiqMatni(raundNomi: string, oq: string, qora: string, 
   ].join("\n");
 }
 
-/** Chempion e'loni. `final` — final juftligi (bo'lsa). */
-export function turnirGolibMatni(golib: string, final: { oq: string; qora: string } | null): string {
+/**
+ * Chempion e'loni. `final` — final juftligi (bo'lsa), `finalchi` — finalda yutqazgan.
+ * `haqiqiy` — sovg'ani tashkilotchi belgilagan (u topshiradi); aks holda virtual.
+ */
+export function turnirGolibMatni(
+  golib: string,
+  final: { oq: string; qora: string } | null,
+  sovga: string,
+  haqiqiy: boolean,
+  egasi: string,
+  finalchi: string | null = null,
+): string {
   const s = [`🏆 <b>Shaxmat turniri chempioni — ${esc(golib)}!</b> 🎉`];
   if (final) s.push(`Finalda: ${esc(final.oq)} ⚪ — ${esc(final.qora)} ⚫`);
+  s.push(``, `🎁 Chempionga sovg'a: <b>${esc(sovga)}</b>${haqiqiy ? ` (${esc(egasi)} topshiradi)` : ""}`);
+  if (finalchi) s.push(`🥈 Finalchi ${esc(finalchi)} — faxriy finalchi 🎖`);
   s.push(``, `Hammaga rahmat, yaxshi o'yin bo'ldi ♟`);
   return s.join("\n");
+}
+
+/** G'olib va finalchiga tabrik DM. */
+export function turnirSovgaDM(sovga: string, haqiqiy: boolean, finalchimi: boolean): string {
+  if (finalchimi) {
+    return `🥈 Tabriklaymiz! Shaxmat turnirida finalga chiqding — sen <b>faxriy finalchi</b> 🎖\nKeyingi safar kubok seniki bo'lsin ♟`;
+  }
+  return [
+    `🏆 Tabriklaymiz, sen shaxmat turniri chempionisan! 🎉`,
+    `🎁 Sovg'ang: <b>${esc(sovga)}</b>`,
+    haqiqiy ? `Sovg'ani tashkilotchi topshiradi.` : `<i>Bu virtual sovg'a — faxr bilan taqib yur 😄</i>`,
+  ].join("\n");
 }
 
 /** O'yinchiga DM: raqibi va rangi. `raqib = null` — dam oladi. */

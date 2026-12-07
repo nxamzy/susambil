@@ -99,7 +99,7 @@ import { meningOvozlarim, umumiyOvozBer, umumiyOvozlar } from "../src/core/uydos
 import { bugungiMafiyalar, mafiyaQatnashchilari } from "../src/core/uydoshMafiyaBaza.js";
 import { oyinSababMatni, oyinniBoshlash } from "../src/bot/handlers/uydoshOyin.js";
 import { mafiyaQoshilish, mafiyaRollariniTarqat, mafiyaYaratish } from "../src/bot/handlers/uydoshMafiya.js";
-import { turnirOchish, turnirOdamBoshqar, turnirQoshilish } from "../src/bot/handlers/shaxmat.js";
+import { turnirOchish, turnirOdamBoshqar, turnirQoshilish, turnirSovgaQoy } from "../src/bot/handlers/shaxmat.js";
 import { barchaPartiyalar, faolOdamlar, oxirgiTurnir, qatnashchilar as turnirQatnashchilari } from "../src/core/shaxmatBaza.js";
 import { raundlarniGuruhla } from "../src/core/shaxmat.js";
 
@@ -620,6 +620,7 @@ async function amalniBajar(men: User, amal: string, b: Record<string, unknown>):
             raund: t.raund,
             egasi: { id: t.egasi_id, ism: t.egasi_ism },
             golib: t.golib_id !== null ? { id: t.golib_id, ism: ismi(t.golib_id) ?? "?" } : null,
+            sovga: t.sovga,
             qatnashchilar: q.map((x) => ({ id: x.id, ism: x.ism })),
             raundlar: raundlarniGuruhla(p).map((r) => ({
               raund: r.raund,
@@ -657,6 +658,15 @@ async function amalniBajar(men: User, amal: string, b: Record<string, unknown>):
       ) return xato(400, "Noto'g'ri so'rov");
       const n = await turnirOdamBoshqar(api, b.id, men, b.userId, b.ha);
       return n.ok ? { status: 200, body: { ok: true } } : xato(n.status, n.xato);
+    }
+
+    case "shaxmatSovga": {
+      if (
+        typeof b.id !== "number" || !Number.isInteger(b.id) ||
+        (b.matn !== null && typeof b.matn !== "string") || (typeof b.matn === "string" && b.matn.length > 500)
+      ) return xato(400, "Noto'g'ri so'rov");
+      const n = await turnirSovgaQoy(api, b.id, men, b.matn);
+      return n.ok ? { status: 200, body: { ok: true, sovga: n.sovga } } : xato(n.status, n.xato);
     }
 
     default:

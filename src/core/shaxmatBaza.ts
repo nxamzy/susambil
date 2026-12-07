@@ -21,6 +21,8 @@ export type Turnir = {
   holat: TurnirHolati;
   raund: number;
   golib_id: number | null;
+  /** Tashkilotchi belgilagan sovg'a; null — virtual sovg'a beriladi. */
+  sovga: string | null;
 };
 
 export type Partiya = {
@@ -39,7 +41,7 @@ export type Qatnashchi = { id: number; ism: string };
 
 /** Funksiya, doimiy emas (CLAUDE.md: postgres.js fragmentni kiritganda Query'ni o'zgartiradi). */
 const turnirUstunlari = () => sql`t.id, t.egasi_id, u.ism AS egasi_ism, t.chat_id::float8 AS chat_id,
-  t.guruh_msg_id, t.holat, t.raund, t.golib_id`;
+  t.guruh_msg_id, t.holat, t.raund, t.golib_id, t.sovga`;
 
 const partiyaUstunlari = () => sql`p.id, p.turnir_id, p.raund, p.oq_id, oq.ism AS oq_ism, p.qora_id,
   qo.ism AS qora_ism, p.golib_id, p.msg_id`;
@@ -53,10 +55,10 @@ function turnirniTuzat(r: Turnir): Turnir {
  * Turnir yaratadi va tashkilotchini darrov qatnashchi qiladi. Boshqa faol
  * turnir bor bo'lsa (qisman UNIQUE indeks) — `null`.
  */
-export async function turnirYarat(egasiId: number, chatId: number): Promise<number | null> {
+export async function turnirYarat(egasiId: number, chatId: number, sovga: string | null = null): Promise<number | null> {
   return sql.begin(async (tx) => {
     const [t] = await tx<{ id: number }[]>`
-      INSERT INTO shaxmat_turnir (egasi_id, chat_id) VALUES (${egasiId}, ${chatId})
+      INSERT INTO shaxmat_turnir (egasi_id, chat_id, sovga) VALUES (${egasiId}, ${chatId}, ${sovga})
       ON CONFLICT DO NOTHING
       RETURNING id
     `;
@@ -64,6 +66,15 @@ export async function turnirYarat(egasiId: number, chatId: number): Promise<numb
     await tx`INSERT INTO shaxmat_qatnashchilar (turnir_id, user_id) VALUES (${t.id}, ${egasiId})`;
     return t.id;
   });
+}
+
+/** Sovg'ani qo'yadi/olib tashlaydi (`null`) — faqat tashkilotchi, faqat faol turnirda. */
+export async function sovgaQoy(id: number, egasiId: number, matn: string | null): Promise<"ok" | "yoq"> {
+  const r = await sql`
+    UPDATE shaxmat_turnir SET sovga = ${matn}
+    WHERE id = ${id} AND egasi_id = ${egasiId} AND holat IN ('yozilish', 'ketmoqda')
+  `;
+  return r.count > 0 ? "ok" : "yoq";
 }
 
 export async function turnirXabarId(id: number, msgId: number): Promise<void> {

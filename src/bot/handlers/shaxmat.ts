@@ -29,6 +29,7 @@ import {
   turnirEloniMatni,
   turnirGolibMatni,
   turnirRaqibDM,
+  turnirSovgaDM,
   turnirRaundMatni,
 } from "../text.js";
 import {
@@ -46,13 +47,14 @@ import {
   turnirniBekorQil,
   turnirniOchir,
   turnirniOl,
+  sovgaQoy,
   turnirXabarId,
   turnirYarat,
   type Partiya,
   type Turnir,
 } from "../../core/shaxmatBaza.js";
 import { userOl } from "../../core/uydoshBaza.js";
-import { TURNIR_MIN, ishtirokchiSoni, raundNomi } from "../../core/shaxmat.js";
+import { TURNIR_MIN, ishtirokchiSoni, raundNomi, sovganiTozala, tasodifiySovga } from "../../core/shaxmat.js";
 
 /** Xatoni qisqa yozadi — `ctx` ni hech qachon (unda bot tokeni bor). */
 function xato(joy: string, e: unknown): void {
@@ -82,7 +84,7 @@ async function eloniniYangila(api: Api, id: number, klaviatura?: InlineKeyboard)
   if (!t || t.chat_id === null || t.guruh_msg_id === null) return;
   const q = await qatnashchilar(id);
   const golib = t.golib_id !== null ? ((await userOl(t.golib_id))?.ism ?? null) : null;
-  await tahrirla(api, t.chat_id, t.guruh_msg_id, turnirEloniMatni(t.egasi_ism, q.map((x) => x.ism), t.holat, golib), {
+  await tahrirla(api, t.chat_id, t.guruh_msg_id, turnirEloniMatni(t.egasi_ism, q.map((x) => x.ism), t.holat, golib, t.sovga), {
     // Turnir ketayotganda faqat "✖️ Bekor qilish" qoladi; tugagach tugma yo'q.
     ...(t.holat === "yozilish"
       ? { reply_markup: klaviatura ?? turnirKeyboard(id) }
@@ -175,14 +177,36 @@ async function davomEttir(api: Api, t: Turnir): Promise<void> {
 
   const golib = await userOl(n.golibId);
   const f = n.final;
+  // Sovg'a turnir davomida /sovga bilan o'zgargan bo'lishi mumkin — yangidan o'qiladi.
+  const yangi = (await turnirniOl(t.id)) ?? t;
+  const haqiqiy = yangi.sovga !== null;
+  const sovga = yangi.sovga ?? tasodifiySovga();
+  const finalchiId = f && f.qora_id !== null ? (f.oq_id === n.golibId ? f.qora_id : f.oq_id) : null;
+  const finalchi = finalchiId !== null ? await userOl(finalchiId) : null;
   try {
     await api.sendMessage(
       t.chat_id,
-      turnirGolibMatni(golib?.ism ?? "?", f && f.qora_ism !== null ? { oq: f.oq_ism, qora: f.qora_ism } : null),
+      turnirGolibMatni(
+        golib?.ism ?? "?",
+        f && f.qora_ism !== null ? { oq: f.oq_ism, qora: f.qora_ism } : null,
+        sovga,
+        haqiqiy,
+        yangi.egasi_ism,
+        finalchi?.ism ?? null,
+      ),
       { parse_mode: "HTML" },
     );
   } catch (e) {
     xato("chempion e'loni yuborilmadi", e);
+  }
+  // Tabrik DM'lari — yetmasa jim, oqim to'xtamaydi.
+  for (const [odam, finalchimi] of [[golib, false], [finalchi, true]] as const) {
+    if (!odam) continue;
+    try {
+      await shaxsiy(api, odam, turnirSovgaDM(sovga, haqiqiy, finalchimi));
+    } catch (e) {
+      xato("sovg'a DM", e);
+    }
   }
   await eloniniYangila(api, t.id);
 }
@@ -214,13 +238,13 @@ export type TurnirNatijasi<T extends object = object> =
   | { ok: false; status: number; xato: string };
 
 /** `/turnir` ham, Mini App ham shu funksiya bilan turnir ochadi. */
-export async function turnirOchish(api: Api, u: User): Promise<TurnirNatijasi<{ id: number }>> {
+export async function turnirOchish(api: Api, u: User, sovga: string | null = null): Promise<TurnirNatijasi<{ id: number }>> {
   const chatId = await guruhId();
   if (chatId === null) return { ok: false, status: 409, xato: "Uy guruhi hali botga ulanmagan" };
-  const id = await turnirYarat(u.id, chatId);
+  const id = await turnirYarat(u.id, chatId, sovga);
   if (id === null) return { ok: false, status: 409, xato: "Turnir allaqachon ochiq" };
   try {
-    const m = await api.sendMessage(chatId, turnirEloniMatni(u.ism, [u.ism], "yozilish"), {
+    const m = await api.sendMessage(chatId, turnirEloniMatni(u.ism, [u.ism], "yozilish", null, sovga), {
       parse_mode: "HTML",
       reply_markup: turnirKeyboard(id),
     });
@@ -278,6 +302,15 @@ export async function turnirOdamBoshqar(
   return { ok: true, ozgardi: n.ozgardi };
 }
 
+/** Sovg'ani qo'yadi (`matn = null` — olib tashlaydi, virtual bo'ladi). Guruhdagi `/sovga` ham, Mini App ham. */
+export async function turnirSovgaQoy(api: Api, id: number, men: User, matn: string | null): Promise<TurnirNatijasi<{ sovga: string | null }>> {
+  const toza = sovganiTozala(matn);
+  const n = await sovgaQoy(id, men.id, toza);
+  if (n !== "ok") return { ok: false, status: 403, xato: "Sovg'ani faqat faol turnir tashkilotchisi belgilaydi." };
+  await eloniniYangila(api, id);
+  return { ok: true, sovga: toza };
+}
+
 /** Odamlar ro'yxati klaviaturasi (hozirgi qatnashchilar ✅ bilan). */
 async function odamlarKlaviaturasi(id: number): Promise<InlineKeyboard> {
   const [odamlar, q] = await Promise.all([faolOdamlar(), qatnashchilar(id)]);
@@ -307,7 +340,7 @@ export function register(bot: Bot) {
       const bor = await faolTurnir();
       if (bor) {
         const q = await qatnashchilar(bor.id);
-        const m = await ctx.reply(`Turnir allaqachon ochiq 👇\n\n${turnirEloniMatni(bor.egasi_ism, q.map((x) => x.ism), bor.holat)}`, {
+        const m = await ctx.reply(`Turnir allaqachon ochiq 👇\n\n${turnirEloniMatni(bor.egasi_ism, q.map((x) => x.ism), bor.holat, null, bor.sovga)}`, {
           parse_mode: "HTML",
           ...(bor.holat === "yozilish" ? { reply_markup: turnirKeyboard(bor.id) } : {}),
         });
@@ -340,8 +373,29 @@ export function register(bot: Bot) {
         return;
       }
 
-      const n = await turnirOchish(ctx.api, u);
+      const n = await turnirOchish(ctx.api, u, sovganiTozala(typeof ctx.match === "string" ? ctx.match : null));
       if (!n.ok && n.status === 409) await ctx.reply("Turnir allaqachon ochiq — /turnir ni qayta bosing.");
+    }),
+  );
+
+  // `/sovga Pitsa 🍕` — chempion sovg'asi; bo'sh `/sovga` — olib tashlanadi (virtual bo'ladi).
+  bot.command(
+    "sovga",
+    xavfsiz("/sovga", async (ctx) => {
+      if (ctx.chat.type === "private") return ctx.reply(TURNIR_GURUHDA);
+      const chatId = await guruhId();
+      if (ctx.chat.id !== chatId || chatId === null) return;
+      const u = await kim(ctx.from?.id);
+      if (!u) return ctx.reply(OYIN_ROYXATDAN_OTMAGAN);
+      const t = await faolTurnir();
+      if (!t) return ctx.reply("Hozir faol turnir yo'q — avval /turnir <sovg'a> bilan oching.");
+      if (t.egasi_id !== u.id) return ctx.reply("Sovg'ani faqat turnir tashkilotchisi belgilaydi.");
+      const n = await turnirSovgaQoy(ctx.api, t.id, u, typeof ctx.match === "string" ? ctx.match : null);
+      if (!n.ok) return ctx.reply(n.xato);
+      await ctx.reply(
+        n.sovga ? `🎁 Chempion sovg'asi: <b>${esc(n.sovga)}</b>` : "🎁 Sovg'a olib tashlandi — chempionga virtual sovg'a bo'ladi.",
+        { parse_mode: "HTML" },
+      );
     }),
   );
 
