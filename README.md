@@ -362,6 +362,21 @@ yozish (joriy ro'yxat nusxalash uchun ko'rsatiladi, yozilgani eskisining
 o'rniga tushadi va guruhga to'liq ro'yxat chiqadi), **📝 Nomi** — yig'im
 nomini tuzatish. Uzun qator kesilmaydi, rad etiladi.
 
+## ♟ Shaxmat turniri
+
+Guruhda `/turnir` — olimpiya tizimidagi turnir (yutqazgan chiqadi):
+
+1. Guruhda jonli e'lon chiqadi: "✋ Qatnashaman" / "🚪 Chiqaman".
+2. Tashkilotchi (`/turnir` bosgan odam) "🎲 Qur'a tashlash" bosadi (kamida 3 kishi) —
+   bot tasodifiy juftlaydi, guruhga "kim kim bilan" e'lon qiladi, har o'yinchiga
+   raqibi va rangini (⚪/⚫) DM qiladi.
+3. Har partiya guruhda alohida xabar: g'olibni o'yinchilardan biri yoki tashkilotchi
+   bosadi. Durang bo'lsa — qayta o'ynaladi.
+4. Raund tugagach bot keyingi raund qur'asini o'zi tashlaydi; oxirida 🏆 chempion e'lon qilinadi.
+
+Toq sonda bitta odam dam oladi (iloji bo'lsa bir odam ikki marta emas). Bir vaqtda
+bitta faol turnir. Ochko/reyting yo'q, `faollik`, navbat va to'lovga bog'lanmagan.
+
 ## Admin hisobotlari
 
 Bot adminlarga o'zi yuboradi (baho emas — ball, o'rin yo'q, faqat fakt):

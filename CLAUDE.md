@@ -707,6 +707,25 @@ Hammasi O'YIN: `faollik`ka, navbatga, to'lovga yozmaydi. Sof qoidalar (testli):
 - Hali yo'q: ChatGPT'da chizilgan stikerlar (`/uydosh/stiker/*.png`, yo'q bo'lsa emoji)
   va karta fonlari (`/uydosh/karta/karta-N.jpg`, yo'q bo'lsa gradient).
 
+## ♟ Shaxmat turniri — olimpiya tizimi, REYTING EMAS
+
+`/turnir` (faqat uy guruhida). Qismlar: `core/shaxmat.ts` (sof: `juftla`,
+`raundTugadimi`, `raundNomi` — `shaxmat.test.ts`), `core/shaxmatBaza.ts` (SQL),
+`handlers/shaxmat.ts`. Jadvallar `schema.sql` oxirida (`shaxmat_*`).
+
+- **Bir vaqtda BITTA faol turnir** — qisman UNIQUE indeks (`holat IN ('yozilish','ketmoqda')`).
+- Yozilish Mafiya kabi: bitta jonli guruh xabari tahrirlanadi. Qur'a va bekor
+  qilish — faqat tashkilotchi; qur'a bir marta, kamida `TURNIR_MIN` (3).
+- Toq sonda bitta dam oluvchi (`qora_id IS NULL`, yozilishdayoq `golib_id = oq_id`);
+  avval dam olgan odam iloji bo'lsa qayta dam olmaydi.
+- Natija: shu partiya o'yinchilaridan biri yoki tashkilotchi. Hal bo'lgan natijani
+  faqat tashkilotchi, faqat joriy raundda o'zgartiradi. Durang yo'q — qayta o'ynaladi.
+- `qurniTashla`/`natijaKirit`/`keyingiRaund` turnir qatorini `FOR UPDATE` qulflaydi
+  (doim turnir → partiya tartibida): ikki bir vaqtdagi natija raundni ikki marta yaratmaydi.
+  `keyingiRaund` har natija bosilganda chaqiriladi — yiqilgan urinishni keyingi bosish tiklaydi;
+  `/turnir` esa joriy raundning hal bo'lmagan partiya xabarlarini qayta chiqaradi.
+- Ochko, reyting, medal YO'Q; `faollik`, navbat, to'lovga bog'lanmagan.
+
 ## Vercel: never `sql.end()` inside a request handler
 
 `db/index.ts`'s `sql` is one connection pool at module scope, shared by *every* invocation on a
