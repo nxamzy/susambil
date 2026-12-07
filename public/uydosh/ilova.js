@@ -337,7 +337,8 @@
       ikon("🎁", "Tabriknoma", () => V.tabriknoma()),
       ikon("💌", "Maktublar", () => V.maktublar(0), (h.quti && h.quti.soni) || 0),
       ikon("🗳", "Ovoz", () => V.kimKoproq()),
-      ikon("🎭", "Mafiya", () => V.mafiya()));
+      ikon("🎭", "Mafiya", () => V.mafiya()),
+      ikon("♟", "Turnir", () => V.shaxmat()));
     qosh(ichi, qator);
 
     // Karusel
@@ -352,6 +353,7 @@
     qosh(kar, kartaChip("🗳", "Kim ko'proq?", "Uyning eng-engini tanla. Ovoz sir 🤫", () => V.kimKoproq()));
     const mafKarta = kartaChip("🎭", "Mafiya kechasi", "Bugun kechga yig'ish", () => V.mafiya());
     qosh(kar, mafKarta);
+    qosh(kar, kartaChip("♟", "Shaxmat turniri", "Tabloni ko'rish", () => V.shaxmat()));
     V.mafiyaHolati().then((m) => { if (m && mafKarta.isConnected) mafKarta.querySelector(".kar-matn").textContent = "Bugun " + m.vaqt + " · " + m.soni + " kishi"; });
     const yut = (men.yutuqlar || []);
     if (yut.length) qosh(kar, kartaChip("🏆", "Yutuqlar", yut.filter((y) => y.olindi).length + "/" + yut.length + " ta olingan", () => V.yutuqlarVaraq(yut)));

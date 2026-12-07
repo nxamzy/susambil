@@ -99,6 +99,9 @@ import { meningOvozlarim, umumiyOvozBer, umumiyOvozlar } from "../src/core/uydos
 import { bugungiMafiyalar, mafiyaQatnashchilari } from "../src/core/uydoshMafiyaBaza.js";
 import { oyinSababMatni, oyinniBoshlash } from "../src/bot/handlers/uydoshOyin.js";
 import { mafiyaQoshilish, mafiyaRollariniTarqat, mafiyaYaratish } from "../src/bot/handlers/uydoshMafiya.js";
+import { turnirOchish, turnirOdamBoshqar, turnirQoshilish } from "../src/bot/handlers/shaxmat.js";
+import { barchaPartiyalar, faolOdamlar, oxirgiTurnir, qatnashchilar as turnirQatnashchilari } from "../src/core/shaxmatBaza.js";
+import { raundlarniGuruhla } from "../src/core/shaxmat.js";
 
 /**
  * "🧍 Uydoshlar" Mini App'ining yagona API'si (`public/uydosh/`).
@@ -598,6 +601,62 @@ async function amalniBajar(men: User, amal: string, b: Record<string, unknown>):
       return n.ok
         ? { status: 200, body: { ok: true, yetdi: n.yetdi, jami: n.jami, yetmaganlar: n.yetmaganlar } }
         : xato(n.status, n.xato);
+    }
+
+    // ♟ Shaxmat turniri: tablo, ochish, qo'shilish, tashkilotchi odam qo'shadi.
+    // Qur'a va natija — faqat guruhda (tugmalar va tasdiq o'sha yerda).
+    case "shaxmat": {
+      const t = await oxirgiTurnir();
+      if (!t) return { status: 200, body: { turnir: null } };
+      const [q, p] = await Promise.all([turnirQatnashchilari(t.id), barchaPartiyalar(t.id)]);
+      const ismi = (id: number | null) => (id === null ? null : (q.find((x) => x.id === id)?.ism ?? null));
+      const menEgasimi = t.egasi_id === men.id;
+      return {
+        status: 200,
+        body: {
+          turnir: {
+            id: t.id,
+            holat: t.holat,
+            raund: t.raund,
+            egasi: { id: t.egasi_id, ism: t.egasi_ism },
+            golib: t.golib_id !== null ? { id: t.golib_id, ism: ismi(t.golib_id) ?? "?" } : null,
+            qatnashchilar: q.map((x) => ({ id: x.id, ism: x.ism })),
+            raundlar: raundlarniGuruhla(p).map((r) => ({
+              raund: r.raund,
+              nomi: r.nomi,
+              partiyalar: r.partiyalar.map((x) => ({
+                oq: { id: x.oq_id, ism: x.oq_ism },
+                qora: x.qora_id !== null ? { id: x.qora_id, ism: x.qora_ism ?? "?" } : null,
+                golibId: x.golib_id,
+              })),
+            })),
+            menEgasimi,
+            menQoshildimmi: q.some((x) => x.id === men.id),
+          },
+          ...(menEgasimi && t.holat === "yozilish" ? { odamlar: await faolOdamlar() } : {}),
+        },
+      };
+    }
+
+    case "shaxmatOch": {
+      const n = await turnirOchish(api, men);
+      return n.ok ? { status: 200, body: { ok: true, id: n.id } } : xato(n.status, n.xato);
+    }
+
+    case "shaxmatQoshil": {
+      if (typeof b.id !== "number" || !Number.isInteger(b.id) || typeof b.ha !== "boolean") return xato(400, "Noto'g'ri so'rov");
+      const n = await turnirQoshilish(api, b.id, men, b.ha);
+      return n.ok ? { status: 200, body: { ok: true } } : xato(n.status, n.xato);
+    }
+
+    case "shaxmatOdam": {
+      if (
+        typeof b.id !== "number" || !Number.isInteger(b.id) ||
+        typeof b.userId !== "number" || !Number.isInteger(b.userId) ||
+        typeof b.ha !== "boolean"
+      ) return xato(400, "Noto'g'ri so'rov");
+      const n = await turnirOdamBoshqar(api, b.id, men, b.userId, b.ha);
+      return n.ok ? { status: 200, body: { ok: true } } : xato(n.status, n.xato);
     }
 
     default:

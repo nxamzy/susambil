@@ -72,3 +72,26 @@ export function raundNomi(ishtirokchiSoni: number, raqam: number): string {
 export function ishtirokchiSoni(juftlar: readonly { qora: number | null }[]): number {
   return juftlar.reduce((n, j) => n + (j.qora === null ? 1 : 2), 0);
 }
+
+export type RaundGuruhi<T> = { raund: number; nomi: string; partiyalar: T[] };
+
+/**
+ * Tablo uchun: partiyalarni raund bo'yicha guruhlaydi (raund o'sish
+ * tartibida) va har raundga `raundNomi` beradi.
+ */
+export function raundlarniGuruhla<T extends { raund: number; qora_id: number | null }>(
+  partiyalar: readonly T[],
+): RaundGuruhi<T>[] {
+  const xarita = new Map<number, T[]>();
+  for (const p of partiyalar) {
+    const r = xarita.get(p.raund);
+    if (r) r.push(p);
+    else xarita.set(p.raund, [p]);
+  }
+  return [...xarita.keys()]
+    .sort((a, b) => a - b)
+    .map((raund) => {
+      const ps = xarita.get(raund)!;
+      return { raund, nomi: raundNomi(ishtirokchiSoni(ps.map((p) => ({ qora: p.qora_id }))), raund), partiyalar: ps };
+    });
+}

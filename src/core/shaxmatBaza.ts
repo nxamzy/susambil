@@ -131,6 +131,55 @@ export async function turnirgaQoshil(id: number, userId: number, ha: boolean): P
   });
 }
 
+export type OdamBoshqarNatijasi =
+  | "yoq"
+  | "egasi_emas"
+  | "yopiq"
+  | "ozi"
+  | "odam_yoq"
+  | { holat: "ok"; ozgardi: boolean };
+
+/**
+ * Tashkilotchi boshqa odamni qo'shadi/chiqaradi (u "✋ Qatnashaman" bosmagan
+ * bo'lsa ham). Faqat yozilish paytida; tashkilotchi o'zini chiqara olmaydi.
+ */
+export async function odamniBoshqar(id: number, egasiId: number, userId: number, ha: boolean): Promise<OdamBoshqarNatijasi> {
+  return sql.begin(async (tx) => {
+    const [t] = await tx<{ egasi_id: number; holat: TurnirHolati }[]>`
+      SELECT egasi_id, holat FROM shaxmat_turnir WHERE id = ${id} FOR UPDATE
+    `;
+    if (!t) return "yoq" as const;
+    if (t.egasi_id !== egasiId) return "egasi_emas" as const;
+    if (t.holat !== "yozilish") return "yopiq" as const;
+    if (userId === egasiId && !ha) return "ozi" as const;
+    const [u] = await tx<{ id: number }[]>`SELECT id FROM users WHERE id = ${userId} AND faol`;
+    if (!u) return "odam_yoq" as const;
+    const r = ha
+      ? await tx`
+          INSERT INTO shaxmat_qatnashchilar (turnir_id, user_id) VALUES (${id}, ${userId})
+          ON CONFLICT (turnir_id, user_id) DO NOTHING RETURNING user_id
+        `
+      : await tx`DELETE FROM shaxmat_qatnashchilar WHERE turnir_id = ${id} AND user_id = ${userId} RETURNING user_id`;
+    return { holat: "ok" as const, ozgardi: r.length > 0 };
+  });
+}
+
+/** Tashkilotchi tanlashi uchun — hamma faol uy a'zolari. */
+export async function faolOdamlar(): Promise<Qatnashchi[]> {
+  return sql<Qatnashchi[]>`SELECT id, ism FROM users WHERE faol ORDER BY ism, id`;
+}
+
+/** Mini App tablosi: faol turnir, bo'lmasa oxirgi TUGAGAN (bekor qilingan emas). */
+export async function oxirgiTurnir(): Promise<Turnir | null> {
+  const faol = await faolTurnir();
+  if (faol) return faol;
+  const [r] = await sql<Turnir[]>`
+    SELECT ${turnirUstunlari()} FROM shaxmat_turnir t JOIN users u ON u.id = t.egasi_id
+    WHERE t.holat = 'tugadi' ORDER BY t.id DESC LIMIT 1
+  `;
+  return r ? turnirniTuzat(r) : null;
+}
+
 /** `sql` ham, tranzaksiya ichidagi `tx` ham (`core/tolov.ts` dagi kabi). */
 type Baza = postgres.ISql;
 
@@ -145,6 +194,16 @@ async function raundPartiyalari(tx: Baza, id: number, raund: number): Promise<Pa
 
 export async function partiyalar(id: number, raund: number): Promise<Partiya[]> {
   return raundPartiyalari(sql, id, raund);
+}
+
+/** Tablo uchun — hamma raundlar partiyalari (raund, keyin id tartibida). */
+export async function barchaPartiyalar(id: number): Promise<Partiya[]> {
+  return sql<Partiya[]>`
+    SELECT ${partiyaUstunlari()} FROM shaxmat_partiyalar p
+    JOIN users oq ON oq.id = p.oq_id LEFT JOIN users qo ON qo.id = p.qora_id
+    WHERE p.turnir_id = ${id}
+    ORDER BY p.raund, (p.qora_id IS NULL), p.id
+  `;
 }
 
 export async function partiyaniOl(pid: number): Promise<Partiya | null> {

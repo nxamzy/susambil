@@ -986,7 +986,27 @@ export function turnirKeyboard(id: number): InlineKeyboard {
     .text("🚪 Chiqaman", `shaxmat_chiq:${id}`)
     .row()
     .text("🎲 Qur'a tashlash", `shaxmat_qura:${id}`)
-    .text("✖️ Bekor qilish", `shaxmat_bekor:${id}`);
+    .text("✖️ Bekor qilish", `shaxmat_bekor:${id}`)
+    .row()
+    .text("➕ Odam qo'shish", `shaxmat_odamlar:${id}`);
+}
+
+/**
+ * Tashkilotchi uchun: uy a'zolari ro'yxati — bosilsa qo'shiladi/chiqariladi
+ * ("✅" — turnirda bor). Callback'lar 64 baytdan ancha qisqa.
+ */
+export function turnirOdamlarKeyboard(
+  id: number,
+  odamlar: readonly { id: number; ism: string }[],
+  qatnashchiIdlar: readonly number[],
+): InlineKeyboard {
+  const kb = new InlineKeyboard();
+  odamlar.forEach((o, i) => {
+    kb.text(`${qatnashchiIdlar.includes(o.id) ? "✅" : "▫️"} ${o.ism}`, `shaxmat_odam:${id}:${o.id}`);
+    if (i % 2 === 1) kb.row();
+  });
+  if (odamlar.length % 2 === 1) kb.row();
+  return kb.text("⬅️ Tayyor", `shaxmat_odamlar_yop:${id}`);
 }
 
 /** Partiya natijasi: g'olibni o'yinchilardan biri yoki tashkilotchi bosadi. */
