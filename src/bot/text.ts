@@ -3413,6 +3413,7 @@ export function turnirEloniMatni(
   egasi: string,
   ismlar: string[],
   holat: "yozilish" | "ketmoqda" | "tugadi" | "bekor",
+  golib?: string | null,
 ): string {
   const s = [`♟ <b>Shaxmat turniri!</b>`, `Tashkilotchi: ${esc(egasi)}`, ``];
   s.push(`Qatnashchilar (${ismlar.length}): ${ismlar.map(esc).join(", ") || "—"}`);
@@ -3422,7 +3423,7 @@ export function turnirEloniMatni(
   } else if (holat === "ketmoqda") {
     s.push(``, `🎲 Qur'a tashlandi — turnir ketmoqda!`);
   } else if (holat === "tugadi") {
-    s.push(``, `🏁 Turnir tugadi.`);
+    s.push(``, golib ? `🏁 Turnir tugadi. Chempion: 🏆 <b>${esc(golib)}</b>` : `🏁 Turnir tugadi.`);
   } else {
     s.push(``, `✖️ Turnir bekor qilindi.`);
   }
@@ -3447,6 +3448,15 @@ export function partiyaNatijaMatni(raundNomi: string, oq: string, qora: string, 
   const s = [`♟ <b>${esc(raundNomi)}</b>: ${esc(oq)} ⚪ — ${esc(qora)} ⚫`];
   s.push(golib === null ? `<i>Kim yutdi? 👇</i>` : `🏆 ${esc(golib)} yutdi va keyingi bosqichga o'tdi!`);
   return s.join("\n");
+}
+
+/** Natija tasdig'i: partiya matni + "X yutdimi?" (bosgan odam tasdiqlasin). */
+export function partiyaTasdiqMatni(raundNomi: string, oq: string, qora: string, golib: string, kimIsm: string): string {
+  return [
+    `♟ <b>${esc(raundNomi)}</b>: ${esc(oq)} ⚪ — ${esc(qora)} ⚫`,
+    ``,
+    `❓ <b>${esc(golib)}</b> yutdimi? (${esc(kimIsm)} tasdiqlasin)`,
+  ].join("\n");
 }
 
 /** Chempion e'loni. `final` — final juftligi (bo'lsa). */

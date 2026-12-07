@@ -723,7 +723,12 @@ Hammasi O'YIN: `faollik`ka, navbatga, to'lovga yozmaydi. Sof qoidalar (testli):
 - `qurniTashla`/`natijaKirit`/`keyingiRaund` turnir qatorini `FOR UPDATE` qulflaydi
   (doim turnir → partiya tartibida): ikki bir vaqtdagi natija raundni ikki marta yaratmaydi.
   `keyingiRaund` har natija bosilganda chaqiriladi — yiqilgan urinishni keyingi bosish tiklaydi;
-  `/turnir` esa joriy raundning hal bo'lmagan partiya xabarlarini qayta chiqaradi.
+  `/turnir` esa joriy raundning hal bo'lmagan partiya xabarlarini qayta chiqaradi —
+  FAQAT tashkilotchiga (eski nusxa tugmasiz qilinadi; boshqalarga faqat raund matni).
+- Natija ikki bosqichli: `shaxmat_natija` → `natijaKirit(..., faqatTekshir=true)` +
+  tasdiq xabari; `shaxmat_tasdiq` haqiqatan yozadi va `davomEttir`; `shaxmat_ortga` qaytaradi.
+  Bitta xato bosish finalni hal qilib yubormasin. Bekor qilinganda joriy partiya
+  tugmalari o'chadi va guruhga "✖️ ... bekor qilindi" yuboriladi.
 - Ochko, reyting, medal YO'Q; `faollik`, navbat, to'lovga bog'lanmagan.
 
 ## Vercel: never `sql.end()` inside a request handler

@@ -206,8 +206,15 @@ export type NatijaNatijasi = { holat: NatijaHolati } | { holat: "ok"; ozgardi: b
  * Partiya natijasi. Kirita oladi: shu partiyaning ikki o'yinchisi yoki
  * tashkilotchi. Hal bo'lgan partiyani faqat tashkilotchi o'zgartiradi va
  * faqat joriy raundda — keyingi raund qur'asi tashlangach o'tmish o'zgarmaydi.
+ * `faqatTekshir` — hamma tekshiruvlar bajariladi, lekin yozilmaydi (tasdiq
+ * so'rashdan oldin: `ozgardi` — natija haqiqatan o'zgaradimi).
  */
-export async function natijaKirit(pid: number, golibId: number, kimId: number): Promise<NatijaNatijasi> {
+export async function natijaKirit(
+  pid: number,
+  golibId: number,
+  kimId: number,
+  faqatTekshir = false,
+): Promise<NatijaNatijasi> {
   return sql.begin(async (tx) => {
     const [p0] = await tx<{ turnir_id: number }[]>`SELECT turnir_id FROM shaxmat_partiyalar WHERE id = ${pid}`;
     if (!p0) return { holat: "yoq" as const };
@@ -227,6 +234,7 @@ export async function natijaKirit(pid: number, golibId: number, kimId: number): 
     if (golibId !== p.oq_id && golibId !== p.qora_id) return { holat: "notogri" as const };
     if (p.golib_id !== null && !egasi) return { holat: "hal_qilingan" as const };
     if (p.golib_id === golibId) return { holat: "ok" as const, ozgardi: false };
+    if (faqatTekshir) return { holat: "ok" as const, ozgardi: true };
     await tx`
       UPDATE shaxmat_partiyalar SET golib_id = ${golibId}, kiritdi_id = ${kimId}, hal_qilindi = now()
       WHERE id = ${pid}

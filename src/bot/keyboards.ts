@@ -1001,6 +1001,13 @@ export function partiyaKeyboard(
     .text(`🏆 ${qora.ism} yutdi`, `shaxmat_natija:${partiyaId}:${qora.id}`);
 }
 
+/** Natija tasdig'i: noto'g'ri bosish darrov keyingi raundni ochib yubormasin. */
+export function partiyaTasdiqKeyboard(partiyaId: number, golibId: number): InlineKeyboard {
+  return new InlineKeyboard()
+    .text("✅ Tasdiqlash", `shaxmat_tasdiq:${partiyaId}:${golibId}`)
+    .text("↩️ Ortga", `shaxmat_ortga:${partiyaId}`);
+}
+
 /** Qur'a tashlangach e'londa faqat bekor qilish qoladi (tashkilotchi uchun). */
 export function turnirBekorKeyboard(id: number): InlineKeyboard {
   return new InlineKeyboard().text("✖️ Bekor qilish", `shaxmat_bekor:${id}`);

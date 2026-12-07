@@ -371,11 +371,14 @@ Guruhda `/turnir` — olimpiya tizimidagi turnir (yutqazgan chiqadi):
    bot tasodifiy juftlaydi, guruhga "kim kim bilan" e'lon qiladi, har o'yinchiga
    raqibi va rangini (⚪/⚫) DM qiladi.
 3. Har partiya guruhda alohida xabar: g'olibni o'yinchilardan biri yoki tashkilotchi
-   bosadi. Durang bo'lsa — qayta o'ynaladi.
+   bosadi, keyin "✅ Tasdiqlash" (xato bosilsa — "↩️ Ortga"). Durang bo'lsa — qayta o'ynaladi.
 4. Raund tugagach bot keyingi raund qur'asini o'zi tashlaydi; oxirida 🏆 chempion e'lon qilinadi.
 
 Toq sonda bitta odam dam oladi (iloji bo'lsa bir odam ikki marta emas). Bir vaqtda
 bitta faol turnir. Ochko/reyting yo'q, `faollik`, navbat va to'lovga bog'lanmagan.
+Turnir ketayotganda `/turnir`: tashkilotchiga hal bo'lmagan partiyalar qayta chiqadi
+(eski nusxadan tugmalar olinadi), boshqalarga faqat joriy raund juftliklari.
+Qur'adan keyin bekor qilinsa — partiya tugmalari o'chadi va guruhga e'lon qilinadi.
 
 ## Admin hisobotlari
 

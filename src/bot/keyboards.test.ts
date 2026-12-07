@@ -6,6 +6,7 @@ import {
   MENING_NAVBATIM_TUGMA,
   MENYU,
   MUSOR_TUGMA,
+  partiyaTasdiqKeyboard,
   SHIKOYAT_TUGMA,
 } from "./keyboards.js";
 
@@ -24,4 +25,14 @@ test("bo'lim: jarayonga yozilgan oddiy matn bo'lim emas — eski xabarlar o'chma
   for (const t of ["400000", "Bumaga tugadi", "Ali", "📋 Navbatlar"]) {
     assert.equal(bolimTugmasimi(t), false, t);
   }
+});
+
+test("shaxmat: tasdiq tugmalari — callback_data 64 baytdan oshmaydi", () => {
+  const kb = partiyaTasdiqKeyboard(2147483647, 2147483647);
+  const tugmalar = kb.inline_keyboard.flat();
+  assert.deepEqual(
+    tugmalar.map((t) => ("callback_data" in t ? t.callback_data : "")),
+    ["shaxmat_tasdiq:2147483647:2147483647", "shaxmat_ortga:2147483647"],
+  );
+  for (const t of tugmalar) if ("callback_data" in t) assert.ok(Buffer.byteLength(t.callback_data) <= 64);
 });
