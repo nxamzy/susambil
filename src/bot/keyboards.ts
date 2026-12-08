@@ -979,56 +979,47 @@ export function mafiyaKeyboard(id: number): InlineKeyboard {
     .text("🎲 Rollarni tarqatish", `umafiya_rol:${id}`);
 }
 
-/** Shaxmat turniri e'loni. Qur'a va bekor qilishni faqat tashkilotchi bosa oladi (handler tekshiradi). */
-export function turnirKeyboard(id: number): InlineKeyboard {
+/**
+ * Jonli jadval xabarining tugmalari. Ikkalasini ham faqat tashkilotchi bosa oladi
+ * (handler tekshiradi) — natijani o'yinchilar emas, tashkilotchi kiritadi.
+ */
+export function turnirJadvalKeyboard(id: number): InlineKeyboard {
   return new InlineKeyboard()
-    .text("✋ Qatnashaman", `shaxmat_qosh:${id}`)
-    .text("🚪 Chiqaman", `shaxmat_chiq:${id}`)
-    .row()
-    .text("🎲 Qur'a tashlash", `shaxmat_qura:${id}`)
-    .text("✖️ Bekor qilish", `shaxmat_bekor:${id}`)
-    .row()
-    .text("➕ Odam qo'shish", `shaxmat_odamlar:${id}`);
+    .text("✍️ Natija kiritish", `shaxmat_kirit:${id}`)
+    .text("✖️ Bekor qilish", `shaxmat_bekor:${id}`);
 }
 
 /**
- * Tashkilotchi uchun: uy a'zolari ro'yxati — bosilsa qo'shiladi/chiqariladi
- * ("✅" — turnirda bor). Callback'lar 64 baytdan ancha qisqa.
+ * Joriy raund partiyalari (dam oluvchisiz — uni chaqiruvchi chiqarib tashlaydi):
+ * bosilsa g'olib so'raladi. "✅" — natija bor (o'zgartirish mumkin), "⏳" — kutilmoqda.
  */
-export function turnirOdamlarKeyboard(
+export function turnirPartiyalarKeyboard(
   id: number,
-  odamlar: readonly { id: number; ism: string }[],
-  qatnashchiIdlar: readonly number[],
+  partiyalar: readonly { id: number; oq: string; qora: string; golib: string | null }[],
 ): InlineKeyboard {
   const kb = new InlineKeyboard();
-  odamlar.forEach((o, i) => {
-    kb.text(`${qatnashchiIdlar.includes(o.id) ? "✅" : "▫️"} ${o.ism}`, `shaxmat_odam:${id}:${o.id}`);
-    if (i % 2 === 1) kb.row();
-  });
-  if (odamlar.length % 2 === 1) kb.row();
-  return kb.text("⬅️ Tayyor", `shaxmat_odamlar_yop:${id}`);
+  for (const p of partiyalar) kb.text(`${p.golib ? "✅" : "⏳"} ${p.oq} – ${p.qora}`, `shaxmat_p:${p.id}`).row();
+  return kb.text("⬅️ Yopish", `shaxmat_jadval:${id}`);
 }
 
-/** Partiya natijasi: g'olibni o'yinchilardan biri yoki tashkilotchi bosadi. */
-export function partiyaKeyboard(
-  partiyaId: number,
+/** Bitta partiya: kim yutdi? Bosilgach darrov yozilmaydi — tasdiq so'raladi. */
+export function turnirGolibKeyboard(
+  turnirId: number,
+  pid: number,
   oq: { id: number; ism: string },
   qora: { id: number; ism: string },
 ): InlineKeyboard {
   return new InlineKeyboard()
-    .text(`🏆 ${oq.ism} yutdi`, `shaxmat_natija:${partiyaId}:${oq.id}`)
+    .text(`🏆 ${oq.ism}`, `shaxmat_natija:${pid}:${oq.id}`)
+    .text(`🏆 ${qora.ism}`, `shaxmat_natija:${pid}:${qora.id}`)
     .row()
-    .text(`🏆 ${qora.ism} yutdi`, `shaxmat_natija:${partiyaId}:${qora.id}`);
+    .text("⬅️ Ortga", `shaxmat_kirit:${turnirId}`);
 }
 
-/** Natija tasdig'i: noto'g'ri bosish darrov keyingi raundni ochib yubormasin. */
-export function partiyaTasdiqKeyboard(partiyaId: number, golibId: number): InlineKeyboard {
+/** Natija tasdig'i: bitta xato bosish (ayniqsa finalda) turnirni yopib yubormasin. */
+export function turnirTasdiqKeyboard(pid: number, golib: { id: number; ism: string }): InlineKeyboard {
   return new InlineKeyboard()
-    .text("✅ Tasdiqlash", `shaxmat_tasdiq:${partiyaId}:${golibId}`)
-    .text("↩️ Ortga", `shaxmat_ortga:${partiyaId}`);
-}
-
-/** Qur'a tashlangach e'londa faqat bekor qilish qoladi (tashkilotchi uchun). */
-export function turnirBekorKeyboard(id: number): InlineKeyboard {
-  return new InlineKeyboard().text("✖️ Bekor qilish", `shaxmat_bekor:${id}`);
+    .text(`✅ Ha, ${golib.ism} yutdi`, `shaxmat_tasdiq:${pid}:${golib.id}`)
+    .row()
+    .text("⬅️ Ortga", `shaxmat_p:${pid}`);
 }

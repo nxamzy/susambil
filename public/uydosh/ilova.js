@@ -328,6 +328,15 @@
       b.addEventListener("click", () => git("#/savollarim"));
       qosh(ichi, b);
     }
+
+    // Shaxmat turniri ketayotgan/tugagan bo'lsa jadval kirishda ko'rinsin: joy darrov qo'yiladi
+    // (qolgan ekran kutmaydi), karta so'rovdan keyin to'ladi; yo'q yoki xato bo'lsa joy jim olinadi.
+    const shaxmatJoy = el("div", "shaxmat-bosh-joy");
+    qosh(ichi, shaxmatJoy);
+    V.shaxmatKarta()
+      .then((k) => { if (k && shaxmatJoy.isConnected) shaxmatJoy.appendChild(k); else shaxmatJoy.remove(); })
+      .catch(() => shaxmatJoy.remove());
+
     qosh(ichi, tugma("📤 Uydoshlarni chaqirish", "katta chaqirish", () => V.chaqirish()));
 
     const qator = el("div", "ikon-qator");

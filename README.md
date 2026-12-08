@@ -364,28 +364,28 @@ nomini tuzatish. Uzun qator kesilmaydi, rad etiladi.
 
 ## ♟ Shaxmat turniri
 
-Guruhda `/turnir` — olimpiya tizimidagi turnir (yutqazgan chiqadi):
+Guruhda `/turnir [sovg'a]` (yoki Mini App'da "♟ Turnirni boshlash") — olimpiya tizimidagi
+turnir (yutqazgan chiqadi). Hech kim "qatnashaman" bosmaydi:
 
-1. Guruhda jonli e'lon chiqadi: "✋ Qatnashaman" / "🚪 Chiqaman".
-2. Tashkilotchi (`/turnir` bosgan odam) "🎲 Qur'a tashlash" bosadi (kamida 3 kishi) —
-   bot tasodifiy juftlaydi, guruhga "kim kim bilan" e'lon qiladi, har o'yinchiga
-   raqibi va rangini (⚪/⚫) DM qiladi.
-3. Har partiya guruhda alohida xabar: g'olibni o'yinchilardan biri yoki tashkilotchi
-   bosadi, keyin "✅ Tasdiqlash" (xato bosilsa — "↩️ Ortga"). Durang bo'lsa — qayta o'ynaladi.
-4. Raund tugagach bot keyingi raund qur'asini o'zi tashlaydi; oxirida 🏆 chempion e'lon qilinadi.
+1. Tashkilotchi boshlaydi — hamma faol uy a'zosi o'zi qatnashchi bo'ladi (kamida 3 kishi),
+   bot 1-raundni tasodifiy juftlaydi va har o'yinchiga raqibi va rangini (⚪/⚫) DM qiladi.
+2. Guruhda BITTA jonli **jadval** xabari chiqadi va jim pin qilinadi: eng tepada 🎁 sovg'a,
+   ostida raundlar ("⏳ A — B", hal bo'lganda "🏆 A — ~~B~~"). Kim kirsa jadvalni ko'radi.
+3. Natijani FAQAT tashkilotchi kiritadi — jadval tagidagi "✍️ Natija kiritish" tugmasi
+   (partiya → kim yutdi → "✅ Ha, X yutdi") yoki Mini App tablosida. Joriy raund tugamaguncha
+   natijani o'zgartirsa bo'ladi. Durang bo'lsa — qayta o'ynaladi.
+4. Raund tugagach bot keyingi raund qur'asini o'zi tashlaydi (guruhga qisqa e'lon + DM);
+   oxirida 🏆 chempion e'lon qilinadi va jadvalning eng tepasida chempion + sovg'a turadi.
 
 Toq sonda bitta odam dam oladi (iloji bo'lsa bir odam ikki marta emas). Bir vaqtda
 bitta faol turnir. Ochko/reyting yo'q, `faollik`, navbat va to'lovga bog'lanmagan.
-Turnir ketayotganda `/turnir`: tashkilotchiga hal bo'lmagan partiyalar qayta chiqadi
-(eski nusxadan tugmalar olinadi), boshqalarga faqat joriy raund juftliklari.
-Qur'adan keyin bekor qilinsa — partiya tugmalari o'chadi va guruhga e'lon qilinadi.
-Tashkilotchi "➕ Odam qo'shish" bilan "✋" bosmagan uydoshlarni ham qo'shadi/chiqaradi
-(faqat yozilish paytida; qo'shilganga DM boradi). 🧍 Uydoshlar Mini App'dagi "♟ Turnir"
-ekranida — tablo (raundlar, g'oliblar, chempion), qo'shilish, turnir ochish va odam
-qo'shish; qur'a va natija esa faqat guruhda.
-🎁 Sovg'a: `/turnir Pitsa 🍕` (ochishda) yoki `/sovga …` (faqat tashkilotchi; bo'sh `/sovga` — olib tashlaydi),
+Turnir ketayotganda `/turnir` jadvalni yangi xabar qilib pastga chiqaradi. Tashkilotchi
+turnirni "✖️ Bekor qilish" mumkin. 🧍 Uydoshlar Mini App bosh sahifasida turnir ketayotgan
+yoki tugagan bo'lsa ixcham jadval kartasi chiqadi.
+🎁 Sovg'a: `/turnir Pitsa 🍕` (boshlashda) yoki `/sovga …` (faqat tashkilotchi; bo'sh `/sovga` — olib tashlaydi),
 Mini App'da ham. Belgilanmasa — chempionga tasodifiy virtual sovg'a; chempion va faxriy finalchiga DM boradi.
-⚠️ Yangi `shaxmat_turnir.sovga` ustuni: deploy'dan OLDIN `npm run db:setup`.
+Eski (yozilish bosqichli) turnir bazada qolgan bo'lsa — tashkilotchi `/turnir` bossa qur'a tashlanadi va
+hamma faol uy a'zosi qo'shiladi.
 
 ## Admin hisobotlari
 

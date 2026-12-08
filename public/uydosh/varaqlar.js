@@ -684,21 +684,29 @@
   }
 
   /* ------------------------------------------------------------------ */
-  /* ♟ Shaxmat turniri: tablo, ochish, qo'shilish, tashkilotchi odam      */
-  /* qo'shadi. Qur'a va natija — faqat guruhda (tasdiq o'sha yerda).      */
+  /* ♟ Shaxmat turniri: tablo, boshlash (hamma uydosh avtomatik        */
+  /* qatnashadi, qur'a tasodifiy), tashkilotchi natijani kiritadi.     */
   /* ------------------------------------------------------------------ */
 
+  /** Matn `textContent` orqali qo'yiladi (`el`) — sovg'a HTML sifatida o'qilmaydi. */
+  function sovgaMatni(t) {
+    return t.sovga ? "🎁 Sovg'a: " + t.sovga : "🎁 Virtual sovg'a";
+  }
+
+  /** Telegram'ning o'z tasdiq oynasi (bo'lmasa brauzerniki): tasodifiy bosish natijani yozib yubormasin. */
+  function tasdiqSora(matn) {
+    return new Promise((hal) => {
+      try {
+        if (U.tg && typeof U.tg.showConfirm === "function") return U.tg.showConfirm(matn, (ha) => hal(Boolean(ha)));
+      } catch (_) { /* pastga: oddiy confirm */ }
+      hal(window.confirm(matn));
+    });
+  }
+
   async function shaxmat() {
-    const h = U.holat;
     const q = U.varaq({ sarlavha: "♟ Shaxmat turniri" });
     const joy = el("div", "shaxmat");
     qosh(q.tana, joy);
-
-    /** Uydoshlar ro'yxatidan personaj (bosh doirasi uchun), topilmasa — bo'sh. */
-    function korinishi(id) {
-      const o = ((h && h.odamlar) || []).find((x) => x.id === id);
-      return o ? o.korinish : null;
-    }
 
     async function chiz() {
       joy.replaceChildren(el("div", "skelet skelet-karta"));
@@ -706,27 +714,31 @@
       try { d = await U.api("shaxmat"); } catch (e) { return joy.replaceChildren(bosMatn(e.message)); }
       joy.replaceChildren();
       const t = d.turnir;
-      if (!t) return ochish();
-      if (t.holat === "tugadi" && t.golib) {
-        qosh(joy, qosh(el("div", "shaxmat-chempion"),
-          el("div", "shaxmat-kubok", "🏆"),
-          el("div", "shaxmat-chempion-ism", t.golib.ism),
-          el("p", "shaxmat-kichik", "Chempion! Olimpiya tizimi, tashkilotchi: " + t.egasi.ism),
-          el("p", "shaxmat-kichik", sovgaMatni(t))));
+      if (!t) return boshlash();
+      // Sovg'a/chempion eng tepada — kim kirsa darrov ko'rsin; jadval undan keyin.
+      qosh(joy, tepaKarta(t));
+      if (t.holat === "yozilish") {
+        // Eski (yozilish bosqichli) turnir: qur'a hali tashlanmagan.
+        if (t.menEgasimi) quraTugmasi(t);
+        else qosh(joy, el("p", "varaq-izoh", "Tashkilotchi (" + t.egasi.ism + ") qur'a tashlashini kutyapmiz ⏳"));
+      } else if (t.holat === "ketmoqda") {
+        qosh(joy, el("p", "varaq-izoh", "🎲 Turnir ketmoqda. Natijani tashkilotchi (" + t.egasi.ism + ") kiritadi."));
       }
-      if (t.holat === "yozilish") yozilish(t, d.odamlar);
-      else if (t.holat === "ketmoqda") {
-        qosh(joy, el("p", "varaq-izoh", "🎲 Turnir ketmoqda. Natijalar guruhdagi partiya xabarlarida kiritiladi."));
-        qosh(joy, el("p", "varaq-izoh", sovgaMatni(t)));
-      }
-      if (t.menEgasimi && (t.holat === "yozilish" || t.holat === "ketmoqda")) sovgaFormasi(t);
       if (t.raundlar && t.raundlar.length) qosh(joy, tablo(t));
-      if (t.holat === "tugadi") ochishTugmasi("♟ Yangi turnir ochish");
+      if (t.menEgasimi && (t.holat === "yozilish" || t.holat === "ketmoqda")) sovgaFormasi(t);
+      if (t.holat === "tugadi") boshlash();
     }
 
-    /** Matn `textContent` orqali qo'yiladi (`el`) — sovg'a HTML sifatida o'qilmaydi. */
-    function sovgaMatni(t) {
-      return t.sovga ? "🎁 Sovg'a: " + t.sovga : "🎁 Virtual sovg'a (tashkilotchi belgilamagan)";
+    /** Eng tepadagi oltin karta: turnir ketayotganda sovg'a, tugagach chempion + sovg'a. */
+    function tepaKarta(t) {
+      if (t.holat === "tugadi" && t.golib) {
+        return qosh(el("div", "shaxmat-chempion"),
+          el("div", "shaxmat-kubok", "🏆"),
+          el("div", "shaxmat-chempion-ism", t.golib.ism),
+          el("p", "shaxmat-kichik", "Chempion! Tashkilotchi: " + t.egasi.ism),
+          el("p", "shaxmat-kichik", sovgaMatni(t)));
+      }
+      return qosh(el("div", "shaxmat-chempion shaxmat-sovga"), el("div", "shaxmat-sovga-matn", sovgaMatni(t)));
     }
 
     /** Tashkilotchi chempion sovg'asini belgilaydi; bo'sh saqlansa — virtual sovg'a. */
@@ -747,69 +759,57 @@
       qosh(joy, k);
     }
 
-    function ochishTugmasi(matn) {
-      const b = U.tugma(matn, "katta", async () => {
+    /** Turnir yo'q yoki oxirgisi tugagan: sovg'a yozib, boshlash. */
+    function boshlash() {
+      qosh(joy, el("p", "varaq-izoh", "Hamma uy a'zolari avtomatik qo'shiladi, qur'a tasodifiy tashlanadi. Natijani tashkilotchi kiritadi."));
+      const kirit = el("input"); kirit.type = "text"; kirit.maxLength = 100;
+      kirit.placeholder = "Sovg'a, masalan: Pitsa 🍕 (bo'sh — virtual)";
+      const b = U.tugma("♟ Turnirni boshlash", "katta", async () => {
         b.disabled = true;
         try {
-          await U.api("shaxmatOch");
+          await U.api("shaxmatOch", { sovga: kirit.value.trim() || null });
           U.tit("togri");
-          U.toast("Guruhga e'lon tushdi ♟");
+          U.toast("Turnir boshlandi, jadval guruhda 📌");
+          chiz();
+        } catch (e) { U.toast(e.message, "xato"); b.disabled = false; }
+      });
+      qosh(joy, qosh(el("div", "mafiya-karta"), el("label", null, "🎁 Chempionga sovg'a"), kirit, b));
+    }
+
+    /** Eski turnir uchun: tashkilotchi qur'a tashlaydi, hamma faol uydosh qo'shiladi. */
+    function quraTugmasi(t) {
+      const b = U.tugma("🎲 Qur'a tashlash (hamma qo'shiladi)", "katta", async () => {
+        b.disabled = true;
+        try {
+          await U.api("shaxmatQura", { id: t.id });
+          U.tit("togri");
+          U.toast("Qur'a tashlandi, jadval guruhda 📌");
           chiz();
         } catch (e) { U.toast(e.message, "xato"); b.disabled = false; }
       });
       qosh(joy, b);
     }
 
-    function ochish() {
-      qosh(joy, el("p", "varaq-izoh", "Uyda shaxmat turniri o'tkazamizmi? Olimpiya tizimi: yutqazgan chiqadi, oxirida bitta chempion 🏆. Ochsang — guruhga e'lon tushadi, uydoshlar yoziladi."));
-      ochishTugmasi("♟ Turnir ochish");
-    }
-
-    function yozilish(t, odamlar) {
-      const k = el("div", "mafiya-karta shaxmat-karta");
-      qosh(k, el("div", "shaxmat-kubok", "♟"));
-      qosh(k, el("p", "mafiya-egasi", "📣 Tashkilotchi: " + t.egasi.ism));
-      qosh(k, el("p", "mafiya-hisob", sovgaMatni(t)));
-      const ism = t.qatnashchilar.map((x) => x.ism).join(", ") || "—";
-      qosh(k, el("p", "mafiya-hisob", "Qatnashchilar (" + t.qatnashchilar.length + "): " + ism));
-      const bor = t.menQoshildimmi;
-      // Tashkilotchi o'zini chiqara olmaydi (server ham tekshiradi).
-      if (!(t.menEgasimi && bor)) {
-        qosh(k, U.tugma(bor ? "🚪 Chiqaman" : "✋ Qatnashaman", bor ? "ikkilamchi" : "katta", async (e) => {
-          const b = e.currentTarget; b.disabled = true;
-          try {
-            await U.api("shaxmatQoshil", { id: t.id, ha: !bor });
-            U.tit("togri");
-            U.toast(bor ? "Chiqding" : "Qo'shilding! ♟");
-            chiz();
-          } catch (er) { U.toast(er.message, "xato"); b.disabled = false; }
-        }));
-      }
-      qosh(k, el("p", "mafiya-izoh", "🎲 Qur'a guruhda tashlanadi (tashkilotchi, kamida 3 kishi)."));
-      qosh(joy, k);
-
-      if (t.menEgasimi && odamlar && odamlar.length) {
-        qosh(joy, el("p", "varaq-izoh", "➕ Odam qo'shish: bosilsa qo'shiladi, yana bosilsa chiqadi (✅ — turnirda)."));
-        const tarmoq = el("div", "katak-tarmoq");
-        const idlar = t.qatnashchilar.map((x) => x.id);
-        for (const od of odamlar) {
-          const ichida = idlar.includes(od.id);
-          const k2 = odamKatagi({ id: od.id, ism: (ichida ? "✅ " : "") + od.ism, korinish: korinishi(od.id) }, async (_o, b) => {
-            if (od.id === t.egasi.id && ichida) return U.toast("Tashkilotchi o'zini chiqara olmaydi", "xato");
-            b.disabled = true;
-            try {
-              await U.api("shaxmatOdam", { id: t.id, userId: od.id, ha: !ichida });
-              U.toast(ichida ? od.ism + " chiqarildi" : od.ism + " qo'shildi ♟");
-              chiz();
-            } catch (e) { U.toast(e.message, "xato"); b.disabled = false; }
-          }, ichida ? "katak-men" : "");
-          qosh(tarmoq, k2);
+    /** Tashkilotchi: "X yutdimi?" tasdig'idan keyin natijani yozadi. */
+    function golibTugmasi(p, o) {
+      const b = U.tugma("🏆 " + o.ism, p.golibId === o.id ? "kichik" : "kichik ikkilamchi", async () => {
+        if (!(await tasdiqSora(o.ism + " yutdimi?"))) return;
+        const hammasi = b.parentNode ? b.parentNode.querySelectorAll("button") : [b];
+        hammasi.forEach((x) => { x.disabled = true; });
+        try {
+          await U.api("shaxmatNatija", { pid: p.id, golibId: o.id });
+          U.tit("togri");
+          U.toast("Natija yozildi ✅");
+          chiz();
+        } catch (e) {
+          U.toast(e.message, "xato");
+          hammasi.forEach((x) => { x.disabled = false; });
         }
-        qosh(joy, tarmoq);
-      }
+      });
+      return b;
     }
 
-    /** Tablo: har raund — ustun, har partiya — karta. */
+    /** Tablo: har raund — ustun, har partiya — karta (tashkilotchiga joriy raundda g'olib tugmalari ham). */
     function tablo(t) {
       const qator = el("div", "shaxmat-tablo");
       for (const r of t.raundlar) {
@@ -819,13 +819,19 @@
           const k = el("div", "shaxmat-partiya");
           if (!p.qora) {
             qosh(k, el("div", "shaxmat-oyinchi golib", p.oq.ism), el("div", "shaxmat-kichik", "😴 dam oladi"));
-          } else {
-            const hal = p.golibId !== null && p.golibId !== undefined;
-            const oy = (o, rang) => el("div", "shaxmat-oyinchi" + (hal && p.golibId === o.id ? " golib" : hal ? " yutqazdi" : ""),
-              rang + " " + o.ism + (hal && p.golibId === o.id ? " 🏆" : ""));
-            qosh(k, oy(p.oq, "⚪"), el("div", "shaxmat-vs", hal ? "—" : "⏳"), oy(p.qora, "⚫"));
+            qosh(ustun, k);
+            continue;
           }
-          qosh(ustun, k);
+          const hal = p.golibId !== null && p.golibId !== undefined;
+          const oy = (o, rang) => el("div", "shaxmat-oyinchi" + (hal && p.golibId === o.id ? " golib" : hal ? " yutqazdi" : ""),
+            rang + " " + o.ism + (hal && p.golibId === o.id ? " 🏆" : ""));
+          qosh(k, oy(p.oq, "⚪"), el("div", "shaxmat-vs", hal ? "—" : "⏳"), oy(p.qora, "⚫"));
+          if (t.menEgasimi && r.joriy) {
+            qosh(ustun, qosh(el("div", "shaxmat-bir"), k,
+              qosh(el("div", "shaxmat-tugmalar"), golibTugmasi(p, p.oq), golibTugmasi(p, p.qora))));
+          } else {
+            qosh(ustun, k);
+          }
         }
         qosh(qator, ustun);
       }
@@ -834,6 +840,48 @@
 
     chiz();
     return q;
+  }
+
+  /**
+   * Bosh sahifadagi ixcham karta: turnir ketayotgan/tugagan bo'lsa — sovg'a (yoki chempion)
+   * va joriy raund juftliklari; bosilsa to'liq jadval ochiladi. Turnir yo'q yoki so'rov
+   * yiqilsa — `null` (chaqiruvchi o'rnini jim olib tashlaydi).
+   */
+  async function shaxmatKarta() {
+    let d;
+    try { d = await U.api("shaxmat"); } catch (_) { return null; }
+    const t = d && d.turnir;
+    if (!t || (t.holat !== "ketmoqda" && t.holat !== "tugadi")) return null;
+
+    const k = el("button", "shaxmat-bosh");
+    k.type = "button";
+    qosh(k, el("b", "shaxmat-bosh-sarlavha", "♟ Shaxmat turniri"));
+    const sovga = t.sovga || "Virtual sovg'a";
+    qosh(k, el("div", "shaxmat-bosh-sovga",
+      t.holat === "tugadi" ? "🏆 Chempion: " + (t.golib ? t.golib.ism : "?") + " · 🎁 " + sovga : sovgaMatni(t)));
+
+    if (t.holat === "ketmoqda") {
+      const raundlar = t.raundlar || [];
+      const r = raundlar.find((x) => x.joriy) || raundlar[raundlar.length - 1];
+      if (r) {
+        qosh(k, el("div", "shaxmat-bosh-raund", r.nomi));
+        const MAX = 6;
+        for (const p of r.partiyalar.slice(0, MAX)) {
+          const qator = el("div", "shaxmat-bosh-qator");
+          if (!p.qora) qosh(qator, el("span", null, "😴 " + p.oq.ism + " dam oladi"));
+          else if (p.golibId === null || p.golibId === undefined) qosh(qator, el("span", null, "⏳ " + p.oq.ism + " — " + p.qora.ism));
+          else {
+            const golib = p.golibId === p.oq.id ? p.oq : p.qora;
+            const yutqazgan = p.golibId === p.oq.id ? p.qora : p.oq;
+            qosh(qator, el("span", null, "🏆 " + golib.ism + " — "), el("span", "shaxmat-bosh-yutqazdi", yutqazgan.ism));
+          }
+          qosh(k, qator);
+        }
+        if (r.partiyalar.length > MAX) qosh(k, el("div", "shaxmat-bosh-qator shaxmat-bosh-yana", "+" + (r.partiyalar.length - MAX) + " ta"));
+      }
+    }
+    k.addEventListener("click", () => { U.tit(); shaxmat(); });
+    return k;
   }
 
   /** Bosh sahifadagi karta uchun: "Bugun Mafiya: N kishi" (tezkor so'rov). */
@@ -974,7 +1022,7 @@
   U.varaqlar = {
     chaqirish: chaqirish, tabloStory: tabloStory, guruhgaJoyla: guruhgaJoyla,
     maktubYoz: maktubYoz, maktublar: maktublar, tilakOsish: tilakOsish, tabriknoma: tabriknoma,
-    bellashuv: bellashuv, yilYakuni: yilYakuni, kimKoproq: kimKoproq, mafiya: mafiya, mafiyaHolati: mafiyaHolati, shaxmat: shaxmat,
+    bellashuv: bellashuv, yilYakuni: yilYakuni, kimKoproq: kimKoproq, mafiya: mafiya, mafiyaHolati: mafiyaHolati, shaxmat: shaxmat, shaxmatKarta: shaxmatKarta,
     yutuqJavoni: yutuqJavoni, yutuqlarVaraq: yutuqlarVaraq, yangiYutuqlarniKorsat: yangiYutuqlarniKorsat,
     qutiOyna: qutiOyna, kirish: kirish, boshDoira: boshDoira, odamKatagi: odamKatagi, sanoqQuti: sanoqQuti,
     uydoshTanla: uydoshTanla, bosMatn: bosMatn,

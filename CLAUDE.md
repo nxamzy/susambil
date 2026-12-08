@@ -709,37 +709,54 @@ Hammasi O'YIN: `faollik`ka, navbatga, to'lovga yozmaydi. Sof qoidalar (testli):
 
 ## ♟ Shaxmat turniri — olimpiya tizimi, REYTING EMAS
 
-`/turnir` (faqat uy guruhida). Qismlar: `core/shaxmat.ts` (sof: `juftla`,
-`raundTugadimi`, `raundNomi` — `shaxmat.test.ts`), `core/shaxmatBaza.ts` (SQL),
-`handlers/shaxmat.ts`. Jadvallar `schema.sql` oxirida (`shaxmat_*`).
+`/turnir [sovg'a]` (faqat uy guruhida) yoki Mini App "♟ Turnirni boshlash". Qismlar: `core/shaxmat.ts`
+(sof: `juftla`, `raundTugadimi`, `raundNomi`, `raundlarniGuruhla` — `shaxmat.test.ts`),
+`core/shaxmatBaza.ts` (SQL), `handlers/shaxmat.ts`. Jadvallar `schema.sql` oxirida (`shaxmat_*`).
 
-- **Bir vaqtda BITTA faol turnir** — qisman UNIQUE indeks (`holat IN ('yozilish','ketmoqda')`).
-- Yozilish Mafiya kabi: bitta jonli guruh xabari tahrirlanadi. Qur'a va bekor
-  qilish — faqat tashkilotchi; qur'a bir marta, kamida `TURNIR_MIN` (3).
-- Toq sonda bitta dam oluvchi (`qora_id IS NULL`, yozilishdayoq `golib_id = oq_id`);
-  avval dam olgan odam iloji bo'lsa qayta dam olmaydi.
-- Natija: shu partiya o'yinchilaridan biri yoki tashkilotchi. Hal bo'lgan natijani
-  faqat tashkilotchi, faqat joriy raundda o'zgartiradi. Durang yo'q — qayta o'ynaladi.
-- `qurniTashla`/`natijaKirit`/`keyingiRaund` turnir qatorini `FOR UPDATE` qulflaydi
-  (doim turnir → partiya tartibida): ikki bir vaqtdagi natija raundni ikki marta yaratmaydi.
-  `keyingiRaund` har natija bosilganda chaqiriladi — yiqilgan urinishni keyingi bosish tiklaydi;
-  `/turnir` esa joriy raundning hal bo'lmagan partiya xabarlarini qayta chiqaradi —
-  FAQAT tashkilotchiga (eski nusxa tugmasiz qilinadi; boshqalarga faqat raund matni).
-- Natija ikki bosqichli: `shaxmat_natija` → `natijaKirit(..., faqatTekshir=true)` +
-  tasdiq xabari; `shaxmat_tasdiq` haqiqatan yozadi va `davomEttir`; `shaxmat_ortga` qaytaradi.
-  Bitta xato bosish finalni hal qilib yubormasin. Bekor qilinganda joriy partiya
-  tugmalari o'chadi va guruhga "✖️ ... bekor qilindi" yuboriladi.
-- Ochko, reyting, medal YO'Q; `faollik`, navbat, to'lovga bog'lanmagan.
-- Tashkilotchi boshqalarni qo'shadi/chiqaradi (`odamniBoshqar`, faqat `yozilish`, o'zini chiqara
-  olmaydi): guruhda "➕ Odam qo'shish" → `shaxmat_odam:<id>:<uid>` ro'yxati, Mini App'da `shaxmatOdam`.
-  Guruh tugmalari va `api/uydosh.ts` bitta funksiyadan o'tadi (`turnirOchish`, `turnirQoshilish`,
-  `turnirOdamBoshqar`) — Mafiya kabi. Mini App (`shaxmat` amali) — faqat tablo/ochish/qo'shilish;
-  qur'a va natija FAQAT guruhda (tasdiq bosqichi o'sha yerda).
-- `/turnir` yozilish paytida yangi xabar jonli xabarga aylanadi (`guruh_msg_id` ko'chadi, eskisidan
-  tugmalar olinadi) — tugmali eski nusxa matni eskirib qolmasin.
+- **Hech kim "qatnashaman" bosmaydi.** `turnirBoshla` BITTA tranzaksiyada: faol odamlar soni
+  (`< TURNIR_MIN` (3) → "kam", hech narsa yozilmaydi) → turnir → HAMMA `users.faol` qatnashchi →
+  1-raund qur'asi (`juftla`) → `holat='ketmoqda'`. Yozilish bosqichi yangi turnirlarda YO'Q.
+- **Bir vaqtda BITTA faol turnir** — qisman UNIQUE indeks (`holat IN ('yozilish','ketmoqda')`);
+  `INSERT ... ON CONFLICT DO NOTHING` null qaytarsa — "bor".
+- **Guruhda BITTA jonli "jadval" xabari** (`guruh_msg_id`), har natijadan keyin tahrirlanadi va jim
+  pin qilinadi (`pinChatMessage(..., { disable_notification: true })`, xato ushlanadi — bot admin
+  bo'lmasa turnir to'xtamaydi). Eng tepada sovg'a; tugagach — chempion va sovg'a (pin qoladi,
+  tugmalar yo'q). Yangi turnir boshlanganda oldingi tugagan jadvalning pin'i yechiladi.
+  Jadval matni — `text.ts: turnirJadvalMatni` (sof, `chekla` bilan); `jadvalniYangila` hammasini
+  shu yerda yig'adi. `/turnir` ketayotgan turnirda yangi nusxani pastga chiqarib jonli xabarga
+  aylantiradi (eskisidan tugma va pin olinadi).
+- Partiya uchun alohida guruh xabari YO'Q; 1-raund juftliklari jadvalning o'zida. 2-raunddan
+  boshlab guruhga qisqa `turnirRaundMatni` ("📌 To'liq jadval pin qilingan") + o'yinchilarga DM
+  (`turnirRaqibDM`) + DM yetmaganlar haqida tashkilotchiga bitta xabar.
+- **Natijani FAQAT tashkilotchi kiritadi** (`natijaKirit`: boshqa kishi → "ruxsat_yoq") — guruhda
+  jadval tugmalari ("✍️ Natija kiritish" → joriy raund partiyalari → kim yutdi → "✅ Ha, X yutdi"),
+  yoki Mini App tablosida (`shaxmatNatija`, `showConfirm` bilan). Ikkalasi bitta `turnirNatija`dan
+  o'tadi. Tasdiq bosqichi shart: `shaxmat_natija` → `natijaKirit(..., faqatTekshir=true)`,
+  `shaxmat_tasdiq` haqiqatan yozadi — mis-tap finalni yopib yubormasin. Tashkilotchi hal bo'lgan
+  natijani ham o'zgartira oladi, lekin FAQAT joriy raundda (`eski`): keyingi raund tashlangach
+  o'tmish o'zgarmaydi. Durang yo'q — qayta o'ynaladi.
+- `natijaKirit`/`keyingiRaund`/`qurniTashla` turnir qatorini `FOR UPDATE` qulflaydi (doim turnir →
+  partiya tartibida): ikki bir vaqtdagi natija raundni ikki marta yaratmaydi. `davomEttir`
+  (`keyingiRaund`) har natijada chaqiriladi — `ozgardi=false` bo'lsa ham: yiqilgan raund yaratish
+  keyingi bosishda tiklanadi. Jadval natija oxirida BIR marta yangilanadi.
+- Toq sonda bitta dam oluvchi (`qora_id IS NULL`, yaratilishdayoq `golib_id = oq_id`); avval dam
+  olgan odam iloji bo'lsa qayta dam olmaydi. Dam olish partiyasiga natija kiritilmaydi.
+- **ESKI `yozilish` turnir** (avvalgi tizimdan bazada qolgan): `qurniTashla` avval HAMMA faol
+  uy a'zosini qatnashchi qiladi (`ON CONFLICT DO NOTHING`), keyin qur'a tashlaydi. Tashkilotchi
+  `/turnir` (guruh) yoki Mini App `shaxmatQura` bilan; boshqalarga "hali boshlanmagan" deyiladi.
+  Qo'shilish/chiqish/odam qo'shish kodi OLIB TASHLANDI (ustunlar bazada qoladi — tarix o'chirilmaydi).
+- **Eski tugmalar**: eski xabarlarda `shaxmat_qosh`, `shaxmat_qura`, `shaxmat_odamlar`, `shaxmat_ortga`
+  kabi endi yo'q tugmalar qolgan. `register` OXIRIDA `/^shaxmat_/` ushlagichi turadi ("Bu tugma
+  eskirgan — guruhda /turnir yozing"); uni aniq handlerlardan OLDIN qo'shmang.
+- Guruh tugmalari va `api/uydosh.ts` bitta funksiyalardan o'tadi: `turnirBoshlash`, `turnirQura`,
+  `turnirNatija`, `turnirSovgaQoy`. Mini App: `shaxmat` (tablo; har partiyada `id`, har raundda `joriy`),
+  `shaxmatOch`, `shaxmatQura`, `shaxmatNatija`, `shaxmatSovga`. Bosh sahifada `V.shaxmatKarta()` —
+  turnir ketayotgan/tugagan bo'lsa ixcham karta (kirganda jadval ko'rinsin).
 - 🎁 Sovg'a: `shaxmat_turnir.sovga` (NULL = virtual, `tasodifiySovga`). `/turnir <sovg'a>`, `/sovga` va Mini App
-  `shaxmatSovga` → bitta `turnirSovgaQoy` (`sovganiTozala`, faqat tashkilotchi, faqat faol turnir). Chempion e'loni
-  sovg'ani + faxriy finalchini aytadi, ikkalasiga DM (yetmasa jim). Ochko EMAS. Yangi ustun — deploy'dan oldin `npm run db:setup`.
+  `shaxmatSovga` → `turnirSovgaQoy` (`sovganiTozala`, faqat tashkilotchi, faqat faol turnir). Chempion e'loni
+  sovg'ani + faxriy finalchini aytadi, ikkalasiga DM (yetmasa jim). Ochko EMAS.
+- Ochko, reyting, medal YO'Q; `faollik`, navbat, to'lovga bog'lanmagan. Sxema o'zgarmadi (`msg_id` ustuni
+  endi ishlatilmaydi).
 
 ## Vercel: never `sql.end()` inside a request handler
 

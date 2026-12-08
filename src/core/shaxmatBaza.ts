@@ -5,6 +5,9 @@
  * `keyingiRaund`) avval TURNIR qatorini `FOR UPDATE` bilan qulflaydi — doim
  * shu tartibda (turnir → partiya), shuning uchun ikkita bir vaqtdagi bosish
  * bir-birini kutadi, deadlock bo'lmaydi va bir raund ikki marta yaratilmaydi.
+ *
+ * Yangi turnirda "qo'shilish" yo'q: `turnirBoshla` hamma faol uy a'zosini o'zi
+ * qatnashchi qiladi va 1-raundni shu zahoti tashlaydi.
  */
 import type postgres from "postgres";
 import { sql } from "../db/index.js";
@@ -51,23 +54,6 @@ function turnirniTuzat(r: Turnir): Turnir {
   return { ...r, chat_id: r.chat_id === null ? null : Number(r.chat_id) };
 }
 
-/**
- * Turnir yaratadi va tashkilotchini darrov qatnashchi qiladi. Boshqa faol
- * turnir bor bo'lsa (qisman UNIQUE indeks) — `null`.
- */
-export async function turnirYarat(egasiId: number, chatId: number, sovga: string | null = null): Promise<number | null> {
-  return sql.begin(async (tx) => {
-    const [t] = await tx<{ id: number }[]>`
-      INSERT INTO shaxmat_turnir (egasi_id, chat_id, sovga) VALUES (${egasiId}, ${chatId}, ${sovga})
-      ON CONFLICT DO NOTHING
-      RETURNING id
-    `;
-    if (!t) return null;
-    await tx`INSERT INTO shaxmat_qatnashchilar (turnir_id, user_id) VALUES (${t.id}, ${egasiId})`;
-    return t.id;
-  });
-}
-
 /** Sovg'ani qo'yadi/olib tashlaydi (`null`) — faqat tashkilotchi, faqat faol turnirda. */
 export async function sovgaQoy(id: number, egasiId: number, matn: string | null): Promise<"ok" | "yoq"> {
   const r = await sql`
@@ -81,7 +67,7 @@ export async function turnirXabarId(id: number, msgId: number): Promise<void> {
   await sql`UPDATE shaxmat_turnir SET guruh_msg_id = ${msgId} WHERE id = ${id}`;
 }
 
-/** Guruhga chiqmagan e'lon bazada "faol" bo'lib osilib qolmasin — keyingi /turnir'ni to'sardi. */
+/** Guruhga chiqmagan jadval bazada "faol" bo'lib osilib qolmasin — keyingi /turnir'ni to'sardi. */
 export async function turnirniOchir(id: number): Promise<void> {
   await sql`DELETE FROM shaxmat_turnir WHERE id = ${id} AND guruh_msg_id IS NULL`;
 }
@@ -122,62 +108,6 @@ export async function qatnashchilar(id: number): Promise<Qatnashchi[]> {
     SELECT u.id, u.ism FROM shaxmat_qatnashchilar q JOIN users u ON u.id = q.user_id
     WHERE q.turnir_id = ${id} ORDER BY q.qoshildi, u.id
   `;
-}
-
-export type QoshilishNatijasi = { holat: "yoq" } | { holat: "yopiq" } | { holat: "ok"; ozgardi: boolean };
-
-/** Qo'shiladi / chiqadi — faqat qur'a tashlanmaguncha. */
-export async function turnirgaQoshil(id: number, userId: number, ha: boolean): Promise<QoshilishNatijasi> {
-  return sql.begin(async (tx) => {
-    const [t] = await tx<{ holat: TurnirHolati }[]>`SELECT holat FROM shaxmat_turnir WHERE id = ${id} FOR UPDATE`;
-    if (!t) return { holat: "yoq" as const };
-    if (t.holat !== "yozilish") return { holat: "yopiq" as const };
-    const r = ha
-      ? await tx`
-          INSERT INTO shaxmat_qatnashchilar (turnir_id, user_id) VALUES (${id}, ${userId})
-          ON CONFLICT (turnir_id, user_id) DO NOTHING RETURNING user_id
-        `
-      : await tx`DELETE FROM shaxmat_qatnashchilar WHERE turnir_id = ${id} AND user_id = ${userId} RETURNING user_id`;
-    return { holat: "ok" as const, ozgardi: r.length > 0 };
-  });
-}
-
-export type OdamBoshqarNatijasi =
-  | "yoq"
-  | "egasi_emas"
-  | "yopiq"
-  | "ozi"
-  | "odam_yoq"
-  | { holat: "ok"; ozgardi: boolean };
-
-/**
- * Tashkilotchi boshqa odamni qo'shadi/chiqaradi (u "✋ Qatnashaman" bosmagan
- * bo'lsa ham). Faqat yozilish paytida; tashkilotchi o'zini chiqara olmaydi.
- */
-export async function odamniBoshqar(id: number, egasiId: number, userId: number, ha: boolean): Promise<OdamBoshqarNatijasi> {
-  return sql.begin(async (tx) => {
-    const [t] = await tx<{ egasi_id: number; holat: TurnirHolati }[]>`
-      SELECT egasi_id, holat FROM shaxmat_turnir WHERE id = ${id} FOR UPDATE
-    `;
-    if (!t) return "yoq" as const;
-    if (t.egasi_id !== egasiId) return "egasi_emas" as const;
-    if (t.holat !== "yozilish") return "yopiq" as const;
-    if (userId === egasiId && !ha) return "ozi" as const;
-    const [u] = await tx<{ id: number }[]>`SELECT id FROM users WHERE id = ${userId} AND faol`;
-    if (!u) return "odam_yoq" as const;
-    const r = ha
-      ? await tx`
-          INSERT INTO shaxmat_qatnashchilar (turnir_id, user_id) VALUES (${id}, ${userId})
-          ON CONFLICT (turnir_id, user_id) DO NOTHING RETURNING user_id
-        `
-      : await tx`DELETE FROM shaxmat_qatnashchilar WHERE turnir_id = ${id} AND user_id = ${userId} RETURNING user_id`;
-    return { holat: "ok" as const, ozgardi: r.length > 0 };
-  });
-}
-
-/** Tashkilotchi tanlashi uchun — hamma faol uy a'zolari. */
-export async function faolOdamlar(): Promise<Qatnashchi[]> {
-  return sql<Qatnashchi[]>`SELECT id, ism FROM users WHERE faol ORDER BY ism, id`;
 }
 
 /** Mini App tablosi: faol turnir, bo'lmasa oxirgi TUGAGAN (bekor qilingan emas). */
@@ -241,6 +171,43 @@ async function raundniYoz(tx: Baza, id: number, raund: number, juftlar: ReturnTy
   await tx`UPDATE shaxmat_turnir SET raund = ${raund}, holat = 'ketmoqda' WHERE id = ${id}`;
 }
 
+export type BoshlashNatijasi =
+  | { holat: "bor" }
+  | { holat: "kam"; soni: number }
+  | { holat: "ok"; id: number; partiyalar: Partiya[] };
+
+/**
+ * Turnirni boshlaydi: HAMMA faol uy a'zosi qatnashchi, 1-raund qur'asi shu zahoti
+ * tashlanadi — hech kim "qatnashaman" bosmaydi. Hammasi bitta tranzaksiyada:
+ * yarim turnir (qatnashchisiz yoki qur'asiz) bazada qolmaydi. Avval faol odamlar
+ * soni tekshiriladi — yetmasa hech narsa yozilmaydi. Boshqa faol turnir bor bo'lsa
+ * (qisman UNIQUE indeks) — "bor".
+ */
+export async function turnirBoshla(
+  egasiId: number,
+  chatId: number,
+  sovga: string | null,
+  urug: string,
+): Promise<BoshlashNatijasi> {
+  return sql.begin(async (tx) => {
+    const [s] = await tx<{ soni: number }[]>`SELECT count(*)::int AS soni FROM users WHERE faol`;
+    const soni = s?.soni ?? 0;
+    if (soni < TURNIR_MIN) return { holat: "kam" as const, soni };
+    const [t] = await tx<{ id: number }[]>`
+      INSERT INTO shaxmat_turnir (egasi_id, chat_id, sovga) VALUES (${egasiId}, ${chatId}, ${sovga})
+      ON CONFLICT DO NOTHING
+      RETURNING id
+    `;
+    if (!t) return { holat: "bor" as const };
+    const q = await tx<{ user_id: number }[]>`
+      INSERT INTO shaxmat_qatnashchilar (turnir_id, user_id) SELECT ${t.id}::int, id FROM users WHERE faol
+      RETURNING user_id
+    `;
+    await raundniYoz(tx, t.id, 1, juftla(q.map((x) => x.user_id).sort((a, b) => a - b), `${t.id}:1:${urug}`));
+    return { holat: "ok" as const, id: t.id, partiyalar: await raundPartiyalari(tx, t.id, 1) };
+  });
+}
+
 export type QuraNatijasi =
   | { holat: "yoq" }
   | { holat: "egasi_emas" }
@@ -249,8 +216,11 @@ export type QuraNatijasi =
   | { holat: "ok"; partiyalar: Partiya[] };
 
 /**
- * Qur'a: faqat tashkilotchi, kamida `TURNIR_MIN` kishi, BIR MARTA. 1-raund
- * juftliklari va `holat='ketmoqda'` bitta tranzaksiyada — yarim qur'a bo'lmaydi.
+ * Qur'a — faqat ESKI `yozilish` turnir uchun (yangilari `turnirBoshla` bilan darrov
+ * boshlanadi; bazada yozilishda qolgan turnir bo'lishi mumkin). Faqat tashkilotchi,
+ * kamida `TURNIR_MIN` kishi, BIR MARTA. Odamlar "qatnashaman" bosmagan — hamma faol
+ * uy a'zosi qo'shiladi (avval yozilganlar o'z joyida). 1-raund juftliklari va
+ * `holat='ketmoqda'` bitta tranzaksiyada — yarim qur'a bo'lmaydi.
  */
 export async function qurniTashla(id: number, egasiId: number, urug: string): Promise<QuraNatijasi> {
   return sql.begin(async (tx) => {
@@ -260,6 +230,10 @@ export async function qurniTashla(id: number, egasiId: number, urug: string): Pr
     if (!t) return { holat: "yoq" as const };
     if (t.egasi_id !== egasiId) return { holat: "egasi_emas" as const };
     if (t.holat !== "yozilish") return { holat: "allaqachon" as const };
+    await tx`
+      INSERT INTO shaxmat_qatnashchilar (turnir_id, user_id) SELECT ${id}::int, id FROM users WHERE faol
+      ON CONFLICT (turnir_id, user_id) DO NOTHING
+    `;
     const q = await tx<{ user_id: number }[]>`
       SELECT user_id FROM shaxmat_qatnashchilar WHERE turnir_id = ${id} ORDER BY qoshildi, user_id
     `;
@@ -269,13 +243,13 @@ export async function qurniTashla(id: number, egasiId: number, urug: string): Pr
   });
 }
 
-export type NatijaHolati = "yoq" | "yopiq" | "eski" | "ruxsat_yoq" | "notogri" | "hal_qilingan" | "dam";
+export type NatijaHolati = "yoq" | "yopiq" | "eski" | "ruxsat_yoq" | "notogri" | "dam";
 export type NatijaNatijasi = { holat: NatijaHolati } | { holat: "ok"; ozgardi: boolean };
 
 /**
- * Partiya natijasi. Kirita oladi: shu partiyaning ikki o'yinchisi yoki
- * tashkilotchi. Hal bo'lgan partiyani faqat tashkilotchi o'zgartiradi va
- * faqat joriy raundda — keyingi raund qur'asi tashlangach o'tmish o'zgarmaydi.
+ * Partiya natijasi. FAQAT tashkilotchi kiritadi (o'yinchilar "men yutdim" deb
+ * tortishmasin) — hal bo'lgan natijani ham o'zgartira oladi, lekin faqat joriy
+ * raundda: keyingi raund qur'asi tashlangach o'tmish o'zgarmaydi.
  * `faqatTekshir` — hamma tekshiruvlar bajariladi, lekin yozilmaydi (tasdiq
  * so'rashdan oldin: `ozgardi` — natija haqiqatan o'zgaradimi).
  */
@@ -299,10 +273,8 @@ export async function natijaKirit(
     if (t.holat !== "ketmoqda") return { holat: "yopiq" as const };
     if (p.raund !== t.raund) return { holat: "eski" as const };
     if (p.qora_id === null) return { holat: "dam" as const };
-    const egasi = t.egasi_id === kimId;
-    if (!egasi && kimId !== p.oq_id && kimId !== p.qora_id) return { holat: "ruxsat_yoq" as const };
+    if (kimId !== t.egasi_id) return { holat: "ruxsat_yoq" as const };
     if (golibId !== p.oq_id && golibId !== p.qora_id) return { holat: "notogri" as const };
-    if (p.golib_id !== null && !egasi) return { holat: "hal_qilingan" as const };
     if (p.golib_id === golibId) return { holat: "ok" as const, ozgardi: false };
     if (faqatTekshir) return { holat: "ok" as const, ozgardi: true };
     await tx`
@@ -344,8 +316,4 @@ export async function keyingiRaund(id: number, urug: string): Promise<KeyingiNat
     await raundniYoz(tx, id, yangi, juftla(golib, `${id}:${yangi}:${urug}`, dam.map((d) => d.oq_id)));
     return { tur: "raund" as const, otgan: t.raund, raund: yangi, partiyalar: await raundPartiyalari(tx, id, yangi) };
   });
-}
-
-export async function partiyaMsgId(pid: number, msgId: number): Promise<void> {
-  await sql`UPDATE shaxmat_partiyalar SET msg_id = ${msgId} WHERE id = ${pid}`;
 }
