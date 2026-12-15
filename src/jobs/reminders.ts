@@ -1,14 +1,16 @@
 import type { Api } from "grammy";
 import { InlineKeyboard } from "grammy";
-import { sql, type Room, type TolovSikl, type User } from "../db/index.js";
+import { sql, type Room, type TolovSikl, type Turn, type User } from "../db/index.js";
 // config: standart qiymatlar core/sozlamalar.ts orqali (kesh)
 import {
   bajarilganMarta,
   faolNavbat,
   kechikkanKun,
   navbatFaolTopshirigi,
+  navbatniYopish,
   oraliqKunOtdi,
 } from "../core/rotation.js";
+import { navbatKelganiniXabarQil } from "../bot/handlers/navbat.js";
 import { faolVazifalar } from "../core/vazifalar.js";
 import {
   eslatmaniEgalla,
@@ -71,12 +73,14 @@ import {
   oylikHisobotniQaytar,
 } from "../core/hisobot.js";
 import {
+  avtoTasdiqXabari,
   chekla,
   davomiylik,
   esc,
   ismlar,
   kunlikMusorEslatma,
   navbatHisobotiMatni,
+  navbatXabari,
   oylikHisobotMatni,
   musorSignalEslatmasi,
   oraliqVazifaMatni,
@@ -144,6 +148,7 @@ export async function eslatmalarniTekshir(api: Api): Promise<void> {
   await oraliqVazifaEslatmalari(api).catch((e) => console.error("[eslatma] oraliq vazifa xatosi:", e));
   await signalEslatmalari(api).catch((e) => console.error("[eslatma] musor signali xatosi:", e));
   await tasdiqEslatmalari(api).catch((e) => console.error("[eslatma] tasdiq xatosi:", e));
+  await avtoTasdiqlar(api).catch((e) => console.error("[eslatma] avto tasdiq xatosi:", e));
   await tolovEslatmalari(api).catch((e) => console.error("[eslatma] to'lov xatosi:", e));
   await yigimEslatmalari(api).catch((e) => console.error("[eslatma] yig'im xatosi:", e));
   await shikoyatEslatmalari(api).catch((e) => console.error("[eslatma] shikoyat xatosi:", e));
@@ -379,6 +384,61 @@ async function tasdiqEslatmalari(api: Api): Promise<void> {
     if (yetdi) {
       await sql`UPDATE submissions SET tasdiq_eslatma = now() WHERE id = ${sub.id}`;
     }
+  }
+}
+
+/** Navbat topshirig'i shuncha soat tasdiqsiz (va rad etilmasdan) tursa bot o'zi tasdiqlaydi. */
+const AVTO_TASDIQ_SOAT = 24;
+
+/**
+ * Tasdiqsiz qolgan navbat topshirig'ini avtomatik tasdiqlab, navbatni
+ * keyingi xonaga o'tkazadi.
+ *
+ * ILDIZ MUAMMO: bir martalik eslatmadan keyin ham boshqa xonalar
+ * "✅ Tasdiqlash" bosmasa, navbat topshirgan xonada osilib qolardi va uni
+ * faqat admin qo'lda o'tkaza olardi.
+ *
+ * FAQAT TOPSHIRILGAN navbat o'tadi (`holat = 'kutilmoqda'`). Muddati o'tgan,
+ * lekin hech narsa topshirilmagan navbat avtomatik O'TMAYDI — aks holda
+ * tozalamagan xona ham navbatdan qutulib ketardi. Rad etilgan topshiriq
+ * `kutilmoqda` emas, shuning uchun bu yerga tushmaydi.
+ *
+ * Kechikish `sub.created_at` dan hisoblanadi (`confirm.ts` bilan bir xil):
+ * guruh tasdiqlamagani navbatchining aybi emas. `navbatniYopish` qatorni
+ * `FOR UPDATE` bilan qulflaydi, shuning uchun shu payt kimdir oxirgi
+ * tasdiqni bosgan bo'lsa ham ikkinchi navbat yaralmaydi (null qaytadi).
+ */
+async function avtoTasdiqlar(api: Api): Promise<void> {
+  const kutayotgan = await sql<(Submission & { xona: number })[]>`
+    SELECT s.*, r.raqam AS xona
+    FROM submissions s
+    JOIN turns t ON t.id = s.turn_id
+    JOIN rooms r ON r.id = t.room_id
+    WHERE s.holat = 'kutilmoqda' AND NOT s.bekor
+      AND s.tur = 'navbat'
+      AND t.holat = 'faol'
+      AND s.created_at < now() - (${AVTO_TASDIQ_SOAT} || ' hours')::interval
+    ORDER BY s.id
+  `;
+
+  for (const sub of kutayotgan) {
+    const [turn] = await sql<Turn[]>`SELECT * FROM turns WHERE id = ${sub.turn_id}`;
+    const [room] = await sql<Room[]>`SELECT * FROM rooms WHERE id = ${turn?.room_id ?? 0}`;
+    if (!turn || !room) continue;
+
+    const natija = await navbatniYopish(turn, room, "tasdiqlandi", sub.created_at);
+    if (!natija) continue;
+
+    await sql`
+      UPDATE submissions SET holat = 'tasdiqlandi', yopildi = now() WHERE id = ${sub.id}
+    `;
+
+    await guruhgaYubor(api, avtoTasdiqXabari(sub.xona, AVTO_TASDIQ_SOAT));
+    await guruhgaYubor(
+      api,
+      navbatXabari(natija.keyingi.room, natija.keyingi.azolar, natija.keyingi.muddat),
+    );
+    await navbatKelganiniXabarQil(api, natija.keyingi.room, natija.keyingi.azolar);
   }
 }
 

@@ -128,6 +128,19 @@ har 12 soatda). `submissions.tasdiq_eslatma` — oxirgi vaqt; `oxirgi_ping`
 bilan bir xil "holatdan qayta hisoblash" intizomi, yopilgan topshiriq
 shartga tushmaydi.
 
+## Avtomatik tasdiq — 24 soatdan keyin navbat o'zi o'tadi
+
+Eslatmadan keyin ham hech kim tasdiqlamasa, navbat topshirgan xonada
+osilib qolardi va uni faqat admin qo'lda o'tkazardi. `jobs/reminders.ts`
+`avtoTasdiqlar`: navbat topshirig'i `AVTO_TASDIQ_SOAT` (24) soat
+`kutilmoqda` turib, rad etilmagan bo'lsa, bot o'zi tasdiqlaydi
+(`navbatniYopish`, kechikish `sub.created_at` dan), guruhga "Avtomatik
+tasdiqlandi" va keyingi xona e'loni chiqadi, keyingi xonaga DM ketadi.
+
+FAQAT topshirilgan navbat o'tadi. Muddati o'tgan, lekin hech narsa
+topshirilmagan navbat avtomatik o'tmaydi: aks holda tozalamagan xona ham
+navbatdan qutulib ketardi.
+
 ## Navbatdan tashqari "ball beruvchi tozalash" — olib tashlandi
 
 `ISH_TURLARI` bottom-menu tugmalari ("Musor tashladim" va h.k.),

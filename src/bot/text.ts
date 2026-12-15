@@ -1968,6 +1968,15 @@ export function tasdiqEslatmaXabari(xona: number, bor: number, kerak: number): s
   ].join("\n");
 }
 
+/** Topshiriq `soat` soat tasdiqsiz turgach bot o'zi tasdiqlab, navbatni o'tkazganda guruhga. */
+export function avtoTasdiqXabari(xona: number, soat: number): string {
+  return [
+    `🤖 <b>Avtomatik tasdiqlandi</b>`,
+    `🧹 ${xona}-xona navbatni topshirgan edi`,
+    `⏰ ${soat} soat ichida hech kim tasdiqlamadi ham, rad etmadi ham`,
+  ].join("\n");
+}
+
 /**
  * `oraliq_kun` vazifasi (musor) uchun xona a'zolariga boradigan eslatma DM.
  * Xonaning istalgan a'zosi belgilashi mumkin — belgilangач keyingi tekshiruvda
